@@ -113,3 +113,10 @@ local llama-server using its rendered prompts and actual token arrays.
 No engine is bundled, no automatic grants are inferred, and no upstream
 source is modified. See `docs/phase8-controlled-benchmark.md` for the protocol,
 limitations and reproduction steps.
+
+### Phase 8.2: cache transition diagnostic (0.8.1)
+
+`benchmarks/run_cache.py` separately measures repeated full prompts, repeated
+reduced prompts and full-to-reduced transitions on a dedicated single-slot
+server. It records measured cache counts and preserves strict answer scoring.
+See `docs/phase8-cache-diagnostic.md`. No production cache policy is implied.
