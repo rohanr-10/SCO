@@ -58,4 +58,10 @@ struct ExtractionResult {
 [[nodiscard]] ExtractionResult extract_preferences(const History & history,
     ExtractionRequest request, ExtractionLimits limits = {}) noexcept;
 
+// Opt-in grammar v2. Identical contracts to v1, with additional explicit
+// whole-message preference forms. No automatic approval or scope inference.
+inline constexpr std::uint32_t extended_preference_grammar_version = 2;
+[[nodiscard]] ExtractionResult extract_preferences_extended(const History & history,
+    ExtractionRequest request, ExtractionLimits limits = {}) noexcept;
+
 } // namespace sco

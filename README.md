@@ -69,3 +69,11 @@ read-only, exact grammar recognizer for source-anchored user preference
 candidates. The host retains annotation and omission authority. This is a
 restricted natural-language extraction foundation, not a general semantic
 parser. See `docs/phase6-extraction.md` for the grammar and open research gates.
+
+### Phase 6.1: opt-in grammar extension and semantic diagnostics
+
+Version 0.6.1 adds `extract_preferences_extended`, a separately selected
+recognizer that preserves grammar v1 and adds eight literal preference forms.
+The diagnostic suite compares both APIs against authored conversational
+scenarios, including known contextual false positives. It does not authorize
+any extraction or omission. See `docs/phase6-1-evaluation.md`.

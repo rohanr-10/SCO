@@ -34,6 +34,17 @@ constexpr std::array rules{
     Rule{F::indentation,P::change_hint,"My preferred indentation is now ","."}
 };
 
+constexpr std::array extended_rules{
+    Rule{F::programming_language,P::statement,"My programming language of choice is ","."},
+    Rule{F::programming_language,P::statement,"I prefer to use "," for programming."},
+    Rule{F::database,P::statement,"My database of choice is ","."},
+    Rule{F::database,P::statement,"I prefer to use "," as my database."},
+    Rule{F::build_system,P::statement,"My build system of choice is ","."},
+    Rule{F::build_system,P::statement,"I prefer to use "," as my build system."},
+    Rule{F::editor_theme,P::statement,"I prefer "," in my editor."},
+    Rule{F::indentation,P::statement,"I prefer indenting with ","."}
+};
+
 template<std::size_t N>
 bool contains(const std::array<std::string_view,N> & values, std::string_view value) noexcept {
     return std::find(values.begin(),values.end(),value) != values.end();
@@ -51,9 +62,10 @@ bool allowed(F field, std::string_view value) noexcept {
     return false;
 }
 
-std::optional<PreferenceCandidate> recognize(const Message & source) noexcept {
+template<std::size_t N>
+std::optional<PreferenceCandidate> recognize(const Message & source, const std::array<Rule,N> & grammar) noexcept {
     const std::string_view text = source.text;
-    for (const auto & r : rules) {
+    for (const auto & r : grammar) {
         if (text.size() <= r.prefix.size()+r.suffix.size() ||
             !text.starts_with(r.prefix) || !text.ends_with(r.suffix)) continue;
         const auto end = text.size()-r.suffix.size();
@@ -70,10 +82,9 @@ ExtractionResult fail(ExtractionError error, std::uint64_t revision,
     std::size_t messages = 0, std::size_t bytes = 0) noexcept {
     return {error,revision,messages,bytes,0,{}};
 }
-} // namespace
 
-ExtractionResult extract_preferences(const History & history, ExtractionRequest request,
-    ExtractionLimits limits) noexcept {
+ExtractionResult extract_impl(const History & history, ExtractionRequest request,
+    ExtractionLimits limits, bool extended) noexcept {
     const auto revision = history.revision();
     if (limits.max_messages == 0 || limits.max_messages > max_supported_messages ||
         limits.max_candidates == 0 || limits.max_candidates > max_supported_messages ||
@@ -116,7 +127,8 @@ ExtractionResult extract_preferences(const History & history, ExtractionRequest 
             result.scanned_text_bytes+=m.text.size();
             result.through_source=m.source_id;
             if (m.role!=Role::user || std::binary_search(annotated.begin(),annotated.end(),m.source_id)) continue;
-            auto proposal=recognize(m);
+            auto proposal=recognize(m,rules);
+            if (!proposal && extended) proposal=recognize(m,extended_rules);
             if (!proposal) continue;
             if (result.candidates.size()>=limits.max_candidates) {
                 return fail(ExtractionError::candidate_limit,revision,result.scanned_messages,result.scanned_text_bytes);
@@ -133,5 +145,16 @@ ExtractionResult extract_preferences(const History & history, ExtractionRequest 
         return fail(ExtractionError::allocation_failure,revision,result.scanned_messages,result.scanned_text_bytes);
     }
     return result;
+}
+} // namespace
+
+ExtractionResult extract_preferences(const History & history, ExtractionRequest request,
+    ExtractionLimits limits) noexcept {
+    return extract_impl(history,request,limits,false);
+}
+
+ExtractionResult extract_preferences_extended(const History & history, ExtractionRequest request,
+    ExtractionLimits limits) noexcept {
+    return extract_impl(history,request,limits,true);
 }
 } // namespace sco

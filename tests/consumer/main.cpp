@@ -33,6 +33,8 @@ int main() {
     const auto extracted=sco::extract_preferences(preferences,{preferences.revision()});
     if (!extracted.ok() || extracted.candidates.size()!=1 ||
         extracted.candidates[0].field!=sco::PreferenceField::database || !preferences.records().empty()) return 1;
+    const auto extended=sco::extract_preferences_extended(preferences,{preferences.revision()});
+    if (!extended.ok() || extended.candidates != extracted.candidates) return 1;
     const std::array proposed{extracted.candidates[0].record};
     return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }
