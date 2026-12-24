@@ -95,3 +95,12 @@ is disabled by default; it requires trusted task, template, cache and token
 assessment of the exact sequences. Otherwise the host uses its untouched
 original request. See `docs/phase7-verification.md`. This is not an engine
 adapter or a proof of unrestricted semantic equivalence.
+
+### Phase 7.1: independent policy checks and fault qualification
+
+Version 0.7.1 strengthens the existing forwarding gate with independent
+protected-source, dependency, record-span and exact-repeat checks. A separate
+allocation-failure test executable and optional Clang fuzz target exercise
+failure paths without instrumenting the installed production library.
+See `docs/phase7-1-hardening.md`. General semantic authorization and real
+engine measurements remain open.

@@ -35,7 +35,29 @@ bool matches_candidate(const CompileResult & a, const CompileResult & b) noexcep
 // an ordered, disjoint, exhaustive partition of the original source IDs.
 // Check bytes, roles, chronology and evidence endpoints, independently of
 // the compiler's slot-resolution machinery.
-bool valid_partition(std::span<const Message> source, const CompileResult & candidate) noexcept {
+bool valid_partition(const History & history, const CompileRequest & request,
+                     const CompilerLimits & limits, const CompileResult & candidate) noexcept {
+    const auto source = history.messages();
+    const auto records = history.records();
+    for (std::size_t i = 1; i < candidate.messages.size(); ++i) {
+        if (candidate.messages[i-1].source_id >= candidate.messages[i].source_id) return false;
+    }
+    const auto retained = [&](std::uint64_t id) noexcept {
+        const auto it = std::lower_bound(candidate.messages.begin(), candidate.messages.end(), id,
+            [](const Message & m, std::uint64_t key) { return m.source_id < key; });
+        return it != candidate.messages.end() && it->source_id == id;
+    };
+    const auto record = [&](std::uint64_t id) noexcept -> const SemanticRecord * {
+        const auto it = std::lower_bound(records.begin(), records.end(), id,
+            [](const SemanticRecord & r, std::uint64_t key) { return r.record_id < key; });
+        return it != records.end() && it->record_id == id ? &*it : nullptr;
+    };
+    const auto tail = source.size() - std::min(source.size(), limits.preserve_tail);
+    std::uint64_t last_user = 0;
+    for (auto it = source.rbegin(); it != source.rend(); ++it) {
+        if (it->role == Role::user) { last_user = it->source_id; break; }
+    }
+    std::size_t position = 0;
     std::size_t kept = 0, omitted = 0, original_bytes = 0, candidate_bytes = 0;
     for (const auto & message : source) {
         original_bytes += message.text.size();
@@ -46,14 +68,25 @@ bool valid_partition(std::span<const Message> source, const CompileResult & cand
         } else {
             if (omitted == candidate.omissions.size()) return false;
             const auto & evidence = candidate.omissions[omitted++];
-            if (message.role != Role::user || evidence.omitted_source != message.source_id ||
-                evidence.retained_source <= message.source_id) return false;
+            if (message.role != Role::user || position >= tail || message.source_id == last_user ||
+                evidence.omitted_source != message.source_id || evidence.retained_source <= message.source_id) return false;
             const auto witness = std::lower_bound(candidate.messages.begin(), candidate.messages.end(),
                 evidence.retained_source, [](const Message & m, std::uint64_t id) { return m.source_id < id; });
             if (witness == candidate.messages.end() || witness->source_id != evidence.retained_source ||
                 witness->role != Role::user) return false;
+            const auto * a = record(evidence.grant.omit_record);
+            const auto * b = record(evidence.grant.witness_record);
+            if (!a || !b || a->source_id != message.source_id || b->source_id != witness->source_id ||
+                a->begin != 0 || b->begin != 0 || a->end != message.text.size() || b->end != witness->text.size() ||
+                a->kind != b->kind || (a->kind != RecordKind::fact && a->kind != RecordKind::preference)) return false;
+            if (evidence.grant.reason == OmissionReason::exact_active_repeat) {
+                if (message.text != witness->text) return false;
+            } else if (evidence.grant.reason != OmissionReason::explicit_replacement) return false;
         }
+        ++position;
     }
+    for (const auto id : request.protected_sources) if (!retained(id)) return false;
+    for (const auto & d : request.dependencies) if (!retained(d.required_source)) return false;
     return kept == candidate.messages.size() && omitted == candidate.omissions.size() &&
         original_bytes == candidate.original_text_bytes && candidate_bytes == candidate.candidate_text_bytes;
 }
@@ -71,7 +104,7 @@ VerificationResult verify_candidate(const History & history,
     // omission evidence. Rebuild from trusted request and immutable history.
     auto expected = compile_context(history, request, limits);
     if (!expected.ok()) return fallback(VerificationReason::compilation_failed);
-    if (!matches_candidate(expected, candidate) || !valid_partition(history.messages(), expected)) {
+    if (!matches_candidate(expected, candidate) || !valid_partition(history, request, limits, expected)) {
         return fallback(VerificationReason::candidate_mismatch);
     }
     if (expected.status != CompileStatus::candidate || expected.omissions.empty()) {

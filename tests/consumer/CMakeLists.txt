@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
 project(consumer LANGUAGES CXX)
-find_package(SCO 0.7.0 EXACT CONFIG REQUIRED)
+find_package(SCO 0.7.1 EXACT CONFIG REQUIRED)
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE SCO::core)
