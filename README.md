@@ -46,3 +46,10 @@ Version 0.3.0 adds `<sco/redundancy.hpp>` and `detect_repetition`. It groups
 source-anchored records with identical bytes, roles and known record kinds
 across distinct source messages. It never removes context or asserts semantic
 interchangeability. See `docs/phase3-repetition.md` for the bounds and contract.
+
+## Phase 4: explicit scope and update resolution
+
+Version 0.4.0 adds `<sco/resolution.hpp>` and `resolve_slots`. Caller-declared
+slots and explicit replacement links yield active record IDs, unresolved
+multiple-value evidence and provenance edges. No natural-language inference,
+implicit last-write-wins or context removal. See `docs/phase4-resolution.md`.

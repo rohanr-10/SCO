@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.3.0 LANGUAGES CXX)
+project(SCO VERSION 0.4.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -20,7 +20,7 @@ function(sco_set_warnings target)
     endif()
 endfunction()
 
-add_library(sco_core STATIC src/context.cpp src/history.cpp src/redundancy.cpp)
+add_library(sco_core STATIC src/context.cpp src/history.cpp src/redundancy.cpp src/resolution.cpp)
 add_library(SCO::core ALIAS sco_core)
 set_target_properties(sco_core PROPERTIES EXPORT_NAME core CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_compile_features(sco_core PUBLIC cxx_std_20)
@@ -56,6 +56,14 @@ if(BUILD_TESTING)
     foreach(case IN ITEMS empty exact roles kinds unknown same_source chronology bytes
                           correction limits budget repeatability oracle concurrent)
         add_test(NAME sco.repetition.${case} COMMAND sco_redundancy_tests ${case})
+    endforeach()
+    add_executable(sco_resolution_tests tests/resolution_tests.cpp)
+    target_link_libraries(sco_resolution_tests PRIVATE SCO::core Threads::Threads)
+    set_target_properties(sco_resolution_tests PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_resolution_tests)
+    foreach(case IN ITEMS empty conflict repeat chain chronology isolation same_source inactive unknown
+                          invalid duplicate limits budget stale atomic oracle concurrent)
+        add_test(NAME sco.resolution.${case} COMMAND sco_resolution_tests ${case})
     endforeach()
 endif()
 
