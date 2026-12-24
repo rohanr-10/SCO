@@ -85,3 +85,13 @@ opt-in API for host-confirmed preference collection. This accepts supported
 short replies only with explicit trusted host events and matching adjacent
 source messages. It does not authorize context removal or infer intent from
 ordinary conversation. See [the contract](docs/phase6-2-elicitation.md).
+
+## Phase 7.0: opt-in candidate verification and forwarding gate
+
+Version 0.7.0 adds `<sco/verification.hpp>` and `verify_candidate`.
+The gate checks the original plain-text sequence, replays the compiler,
+validates source coverage and rejects modified candidate evidence. Forwarding
+is disabled by default; it requires trusted task, template, cache and token
+assessment of the exact sequences. Otherwise the host uses its untouched
+original request. See `docs/phase7-verification.md`. This is not an engine
+adapter or a proof of unrestricted semantic equivalence.

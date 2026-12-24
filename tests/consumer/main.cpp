@@ -1,4 +1,5 @@
 #include <sco/compiler.hpp>
+#include <sco/verification.hpp>
 #include <sco/extraction.hpp>
 #include <array>
 int main() {
@@ -27,6 +28,11 @@ int main() {
         state.slots[0].replacements == std::vector<sco::ReplacementEdge>{{2,3}} &&
         history.messages().size() == 3;
     if (!previous_ok) return 1;
+    const auto gate = sco::verify_candidate(history,input,{history.revision(),declarations,grants},
+        candidate,limits,[](std::span<const sco::Message>,std::span<const sco::Message>,void *) {
+            return sco::CandidateAssessment{true,true,true,20,16}; // test fixture, not model token counts
+        },nullptr,true);
+    if (gate.decision != sco::ForwardDecision::use_candidate || gate.messages != candidate.messages) return 1;
     sco::History preferences;
     const std::array raw{sco::MessageView{1,sco::Role::user,"My preferred database is SQLite.",sco::MessageKind::plain_text}};
     if (!preferences.append(raw).ok()) return 1;
