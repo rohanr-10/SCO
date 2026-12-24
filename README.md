@@ -1,6 +1,6 @@
 # SCO — Semantic Context Optimizer
 
-Independent C++20 context preparation library. This Phase 1 implementation
+Independent C++20 context preparation library. The Phase 1 foundation
 provides the real typed entry point `sco::prepare_context`, validation,
 resource guards, lossless plain-text passthrough, and an installable CMake
 target. Optimization is intentionally not enabled yet. See
@@ -31,3 +31,11 @@ prefix in `CMAKE_PREFIX_PATH`. Use a matching compiler/ABI/configuration.
 
 Licensing for public distribution must be confirmed by the project owner;
 no upstream submission or publication is made by this package.
+
+## Phase 2: bounded in-memory history
+
+Version 0.2.0 adds `<sco/history.hpp>` to the existing `SCO::core` target.
+`History` accumulates validated plain-text source messages and explicitly
+supplied, source-anchored semantic records. It preserves original text and
+roles and does not infer meaning or optimize context yet. See
+`docs/phase2-history.md` for the ownership, limits and failure contracts.
