@@ -64,4 +64,33 @@ inline constexpr std::uint32_t extended_preference_grammar_version = 2;
 [[nodiscard]] ExtractionResult extract_preferences_extended(const History & history,
     ExtractionRequest request, ExtractionLimits limits = {}) noexcept;
 
+// Trusted host attestation of an actual personal preference in a managed
+// elicitation flow, never inferred solely from message text. The caller
+// binds these local IDs to this History and synchronizes access.
+struct PreferenceElicitation {
+    std::uint64_t question_source = 0;
+    std::uint64_t answer_source = 0;
+    PreferenceField field{};
+};
+enum class ElicitationError : std::uint8_t {
+    none, invalid_limits, invalid_history, stale_revision, event_limit,
+    invalid_event, unsupported_answer, already_annotated, text_limit,
+    record_id_exhausted, allocation_failure
+};
+struct ElicitationResult {
+    ElicitationError error = ElicitationError::none;
+    std::uint64_t revision = 0;
+    std::size_t error_index = no_message_index;
+    std::vector<PreferenceCandidate> candidates;
+    [[nodiscard]] bool ok() const noexcept { return error == ElicitationError::none; }
+};
+[[nodiscard]] std::string_view preference_question(PreferenceField field) noexcept;
+// Read-only and atomic. Requires adjacent canonical assistant question and
+// user answer; accepts an allowlisted short answer (optional final period)
+// or matching explicit statement. No implicit scope, update or omission.
+// max_messages and max_text_bytes count both messages in each event.
+[[nodiscard]] ElicitationResult extract_elicited_preferences(const History & history,
+    std::uint64_t expected_revision, std::span<const PreferenceElicitation> events,
+    ExtractionLimits limits = {}) noexcept;
+
 } // namespace sco

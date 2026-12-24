@@ -157,4 +157,89 @@ ExtractionResult extract_preferences_extended(const History & history, Extractio
     ExtractionLimits limits) noexcept {
     return extract_impl(history,request,limits,true);
 }
+std::string_view preference_question(PreferenceField field) noexcept {
+    switch (field) {
+        case F::programming_language: return "Which programming language do you prefer?";
+        case F::database: return "Which database do you prefer?";
+        case F::build_system: return "Which build system do you prefer?";
+        case F::editor_theme: return "Which editor theme do you prefer?";
+        case F::indentation: return "Which indentation do you prefer?";
+    }
+    return {};
+}
+
+ElicitationResult extract_elicited_preferences(const History & history,
+    std::uint64_t expected_revision, std::span<const PreferenceElicitation> events,
+    ExtractionLimits limits) noexcept {
+    const auto revision = history.revision();
+    using E = ElicitationError;
+    const auto reject = [revision](E error, std::size_t index = no_message_index) noexcept {
+        return ElicitationResult{error, revision, index, {}};
+    };
+    if (limits.max_messages == 0 || limits.max_messages > max_supported_messages ||
+        limits.max_candidates == 0 || limits.max_candidates > max_supported_messages ||
+        limits.max_text_bytes == 0 || limits.max_text_bytes > max_supported_total_bytes)
+        return reject(E::invalid_limits);
+    if (!history.valid_configuration()) return reject(E::invalid_history);
+    if (revision != expected_revision) return reject(E::stale_revision);
+    if (events.size() > limits.max_candidates || events.size() > limits.max_messages / 2)
+        return reject(E::event_limit);
+    ElicitationResult result{E::none,revision,no_message_index,{}};
+    if (events.empty()) return result;
+    const auto messages = history.messages();
+    const auto records = history.records();
+    if (messages.empty()) return reject(E::invalid_event,0);
+    try {
+        std::vector<std::uint64_t> annotated;
+        annotated.reserve(records.size());
+        for (const auto & record : records) annotated.push_back(record.source_id);
+        std::sort(annotated.begin(), annotated.end());
+        result.candidates.reserve(events.size());
+        auto last_id = records.empty() ? std::uint64_t{0} : records.back().record_id;
+        std::uint64_t previous = 0;
+        std::size_t bytes = 0;
+        for (std::size_t i = 0; i < events.size(); ++i) {
+            const auto & event = events[i];
+            const auto prompt = preference_question(event.field);
+            if (prompt.empty() || event.question_source == 0 ||
+                event.question_source <= previous || event.answer_source <= event.question_source)
+                return reject(E::invalid_event,i);
+            const auto question = std::lower_bound(messages.begin(),messages.end(),event.question_source,
+                [](const Message & m,std::uint64_t id){return m.source_id<id;});
+            if (question == messages.end() || question->source_id != event.question_source ||
+                question->role != Role::assistant) return reject(E::invalid_event,i);
+            const auto answer = question + 1;
+            if (answer == messages.end() || answer->source_id != event.answer_source ||
+                answer->role != Role::user) return reject(E::invalid_event,i);
+            if (question->text.size() > limits.max_text_bytes - bytes) return reject(E::text_limit,i);
+            bytes += question->text.size();
+            if (answer->text.size() > limits.max_text_bytes - bytes) return reject(E::text_limit,i);
+            bytes += answer->text.size();
+            if (question->text != prompt) return reject(E::invalid_event,i);
+            if (std::binary_search(annotated.begin(),annotated.end(),answer->source_id))
+                return reject(E::already_annotated,i);
+            std::string_view value = answer->text;
+            if (value.ends_with('.')) value.remove_suffix(1);
+            std::optional<PreferenceCandidate> candidate;
+            if (allowed(event.field,value)) {
+                candidate = PreferenceCandidate{{0,answer->source_id,0,answer->text.size(),RecordKind::preference},
+                    event.field,P::statement,0,value.size()};
+            } else {
+                candidate = recognize(*answer,rules);
+                if (!candidate) candidate = recognize(*answer,extended_rules);
+                if (!candidate || candidate->field != event.field || candidate->form != P::statement)
+                    return reject(E::unsupported_answer,i);
+            }
+            if (last_id == std::numeric_limits<std::uint64_t>::max()) return reject(E::record_id_exhausted,i);
+            candidate->record.record_id = ++last_id;
+            result.candidates.push_back(*candidate);
+            previous = event.answer_source;
+        }
+    } catch (const std::bad_alloc &) {
+        return reject(E::allocation_failure);
+    } catch (const std::length_error &) {
+        return reject(E::allocation_failure);
+    }
+    return result;
+}
 } // namespace sco

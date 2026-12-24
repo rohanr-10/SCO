@@ -77,3 +77,11 @@ recognizer that preserves grammar v1 and adds eight literal preference forms.
 The diagnostic suite compares both APIs against authored conversational
 scenarios, including known contextual false positives. It does not authorize
 any extraction or omission. See `docs/phase6-1-evaluation.md`.
+
+### Phase 6.2 — Managed preference elicitation
+
+`preference_question` and `extract_elicited_preferences` provide a bounded,
+opt-in API for host-confirmed preference collection. This accepts supported
+short replies only with explicit trusted host events and matching adjacent
+source messages. It does not authorize context removal or infer intent from
+ordinary conversation. See [the contract](docs/phase6-2-elicitation.md).

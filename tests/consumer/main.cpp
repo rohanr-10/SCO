@@ -35,6 +35,13 @@ int main() {
         extracted.candidates[0].field!=sco::PreferenceField::database || !preferences.records().empty()) return 1;
     const auto extended=sco::extract_preferences_extended(preferences,{preferences.revision()});
     if (!extended.ok() || extended.candidates != extracted.candidates) return 1;
+    sco::History elicited;
+    const std::array pair{sco::MessageView{1,sco::Role::assistant,sco::preference_question(sco::PreferenceField::database),sco::MessageKind::plain_text},
+                          sco::MessageView{2,sco::Role::user,"SQLite.",sco::MessageKind::plain_text}};
+    if (!elicited.append(pair).ok()) return 1;
+    const std::array events{sco::PreferenceElicitation{1,2,sco::PreferenceField::database}};
+    const auto confirmed = sco::extract_elicited_preferences(elicited,elicited.revision(),events);
+    if (!confirmed.ok() || confirmed.candidates.size()!=1 || confirmed.candidates[0].value_end!=6 || !elicited.records().empty()) return 1;
     const std::array proposed{extracted.candidates[0].record};
     return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }
