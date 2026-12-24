@@ -1,0 +1,33 @@
+# SCO — Semantic Context Optimizer
+
+Independent C++20 context preparation library. This Phase 1 implementation
+provides the real typed entry point `sco::prepare_context`, validation,
+resource guards, lossless plain-text passthrough, and an installable CMake
+target. Optimization is intentionally not enabled yet. See
+[Phase 1 contract](docs/phase1-contract.md) before using the API.
+
+## Windows build (PowerShell, Visual Studio 2022 Build Tools)
+
+```powershell
+cmake -S . -B build-msvc -G "Visual Studio 17 2022" -A x64
+cmake --build build-msvc --config Release
+ctest --test-dir build-msvc -C Release --output-on-failure
+cmake --install build-msvc --config Release --prefix "$PWD/out/msvc"
+```
+
+Alternatively, use a fresh build directory for MinGW/Ninja:
+
+```powershell
+cmake -S . -B build-mingw -G Ninja -DCMAKE_CXX_COMPILER=C:/mingw64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release
+cmake --build build-mingw
+ctest --test-dir build-mingw --output-on-failure
+```
+
+Do not reuse build directories across toolchains. No network dependencies.
+The project currently builds a static library, not an executable service.
+An installed downstream project can use `find_package(SCO CONFIG REQUIRED)`
+and `target_link_libraries(your_target PRIVATE SCO::core)` with the install
+prefix in `CMAKE_PREFIX_PATH`. Use a matching compiler/ABI/configuration.
+
+Licensing for public distribution must be confirmed by the project owner;
+no upstream submission or publication is made by this package.

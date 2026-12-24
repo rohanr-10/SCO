@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.20)
+project(SCO VERSION 0.1.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+include(CTest)
+option(SCO_WARNINGS_AS_ERRORS "Treat SCO compilation warnings as errors" ON)
+
+function(sco_set_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+        if(SCO_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE /WX)
+        endif()
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+        if(SCO_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
+
+add_library(sco_core STATIC src/context.cpp)
+add_library(SCO::core ALIAS sco_core)
+set_target_properties(sco_core PROPERTIES EXPORT_NAME core CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+target_compile_features(sco_core PUBLIC cxx_std_20)
+target_include_directories(sco_core PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+sco_set_warnings(sco_core)
+
+if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+    add_executable(sco_contract_tests tests/context_tests.cpp)
+    target_link_libraries(sco_contract_tests PRIVATE SCO::core Threads::Threads)
+    set_target_properties(sco_contract_tests PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_contract_tests)
+    foreach(case IN ITEMS identity empty unicode nul invalid_utf8 invalid_role structured tool
+                          zero_id duplicate_id decreasing_id limits count_limit message_limit
+                          total_limit exact_limits no_partial ownership repeatability concurrent)
+        add_test(NAME sco.${case} COMMAND sco_contract_tests ${case})
+    endforeach()
+endif()
+
+install(TARGETS sco_core EXPORT SCOTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT SCOTargets NAMESPACE SCO:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SCO)
+configure_package_config_file(cmake/SCOConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/SCOConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SCO)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/SCOConfigVersion.cmake
+    VERSION ${PROJECT_VERSION} COMPATIBILITY ExactVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/SCOConfig.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/SCOConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SCO)
