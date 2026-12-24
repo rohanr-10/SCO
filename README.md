@@ -104,3 +104,12 @@ allocation-failure test executable and optional Clang fuzz target exercise
 failure paths without instrumenting the installed production library.
 See `docs/phase7-1-hardening.md`. General semantic authorization and real
 engine measurements remain open.
+
+## Phase 8.0: controlled inference benchmark infrastructure
+
+Enable `SCO_BUILD_BENCHMARKS` for fixed synthetic C++ compiler/verifier cases
+and the offline protocol test. `benchmarks/run_llama.py` measures an external
+local llama-server using its rendered prompts and actual token arrays.
+No engine is bundled, no automatic grants are inferred, and no upstream
+source is modified. See `docs/phase8-controlled-benchmark.md` for the protocol,
+limitations and reproduction steps.
