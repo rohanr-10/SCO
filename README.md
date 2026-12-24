@@ -53,3 +53,11 @@ Version 0.4.0 adds `<sco/resolution.hpp>` and `resolve_slots`. Caller-declared
 slots and explicit replacement links yield active record IDs, unresolved
 multiple-value evidence and provenance edges. No natural-language inference,
 implicit last-write-wins or context removal. See `docs/phase4-resolution.md`.
+
+## Phase 5: evidence-constrained candidate compiler
+
+Version 0.5.0 adds `<sco/compiler.hpp>` and `compile_context`. Explicit,
+trusted host grants and recomputed slot evidence can produce a smaller owned
+message candidate while retaining source history, protected messages and
+known dependencies. No grants means no optimization. Candidates are not
+forwardable without downstream validation. See `docs/phase5-compiler.md`.
