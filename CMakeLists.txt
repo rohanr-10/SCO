@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.2.0 LANGUAGES CXX)
+project(SCO VERSION 0.3.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -20,7 +20,7 @@ function(sco_set_warnings target)
     endif()
 endfunction()
 
-add_library(sco_core STATIC src/context.cpp src/history.cpp)
+add_library(sco_core STATIC src/context.cpp src/history.cpp src/redundancy.cpp)
 add_library(SCO::core ALIAS sco_core)
 set_target_properties(sco_core PROPERTIES EXPORT_NAME core CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_compile_features(sco_core PUBLIC cxx_std_20)
@@ -48,6 +48,14 @@ if(BUILD_TESTING)
                           cross_batch_id aliases provenance invalid_span invalid_record
                           atomic_annotation record_limits repeatability growth independent)
         add_test(NAME sco.history.${case} COMMAND sco_history_tests ${case})
+    endforeach()
+    add_executable(sco_redundancy_tests tests/redundancy_tests.cpp)
+    target_link_libraries(sco_redundancy_tests PRIVATE SCO::core Threads::Threads)
+    set_target_properties(sco_redundancy_tests PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_redundancy_tests)
+    foreach(case IN ITEMS empty exact roles kinds unknown same_source chronology bytes
+                          correction limits budget repeatability oracle concurrent)
+        add_test(NAME sco.repetition.${case} COMMAND sco_redundancy_tests ${case})
     endforeach()
 endif()
 

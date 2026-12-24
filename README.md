@@ -39,3 +39,10 @@ Version 0.2.0 adds `<sco/history.hpp>` to the existing `SCO::core` target.
 supplied, source-anchored semantic records. It preserves original text and
 roles and does not infer meaning or optimize context yet. See
 `docs/phase2-history.md` for the ownership, limits and failure contracts.
+
+## Phase 3: exact repetition evidence
+
+Version 0.3.0 adds `<sco/redundancy.hpp>` and `detect_repetition`. It groups
+source-anchored records with identical bytes, roles and known record kinds
+across distinct source messages. It never removes context or asserts semantic
+interchangeability. See `docs/phase3-repetition.md` for the bounds and contract.
