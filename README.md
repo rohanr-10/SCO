@@ -120,3 +120,11 @@ limitations and reproduction steps.
 reduced prompts and full-to-reduced transitions on a dedicated single-slot
 server. It records measured cache counts and preserves strict answer scoring.
 See `docs/phase8-cache-diagnostic.md`. No production cache policy is implied.
+
+### Phase 8.3: isolated-prefix token-work policy
+
+`<sco/cache_policy.hpp>` provides a bounded, opt-in advisor for comparing
+newly processed token counts under a trusted no-reuse or isolated-prefix
+cache contract. Unknown cache state denies optimization. This is not a
+latency guarantee or a forwarding authorization. See
+[the policy contract](docs/phase8-cache-policy.md) for assumptions and open gates.

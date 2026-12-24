@@ -1,4 +1,5 @@
 #include <sco/compiler.hpp>
+#include <sco/cache_policy.hpp>
 #include <sco/verification.hpp>
 #include <sco/extraction.hpp>
 #include <array>
@@ -33,6 +34,10 @@ int main() {
             return sco::CandidateAssessment{true,true,true,20,16}; // test fixture, not model token counts
         },nullptr,true);
     if (gate.decision != sco::ForwardDecision::use_candidate || gate.messages != candidate.messages) return 1;
+    const std::array<std::int32_t,4> full_tokens{1,2,3,4};
+    const std::array<std::int32_t,2> reduced_tokens{1,4};
+    if (!sco::assess_cache_work({full_tokens,reduced_tokens,{},sco::CacheWorkMode::no_reuse,true}).permits_candidate() ||
+        sco::assess_cache_work({full_tokens,reduced_tokens,full_tokens,sco::CacheWorkMode::isolated_prefix,true}).permits_candidate()) return 1;
     sco::History preferences;
     const std::array raw{sco::MessageView{1,sco::Role::user,"My preferred database is SQLite.",sco::MessageKind::plain_text}};
     if (!preferences.append(raw).ok()) return 1;
