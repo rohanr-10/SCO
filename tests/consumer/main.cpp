@@ -1,4 +1,5 @@
 #include <sco/compiler.hpp>
+#include <sco/extraction.hpp>
 #include <array>
 int main() {
     const std::array input{sco::MessageView{1, sco::Role::user, "Preserve this.", sco::MessageKind::plain_text},
@@ -19,10 +20,19 @@ int main() {
     sco::CompilerLimits limits;
     limits.preserve_tail = 1;
     const auto candidate = sco::compile_context(history, {history.revision(),declarations,grants}, limits);
-    return candidate.ok() && candidate.status == sco::CompileStatus::candidate &&
+    const bool previous_ok = candidate.ok() && candidate.status == sco::CompileStatus::candidate &&
         candidate.messages.size() == 2 && candidate.messages[1].text == "C++" &&
         candidate.omissions.size() == 1 && candidate.omissions[0].omitted_source == 2 && state.ok() && state.slots.size() == 1 && !state.slots[0].multiple_values &&
         state.slots[0].active_records == std::vector<std::uint64_t>{3} &&
         state.slots[0].replacements == std::vector<sco::ReplacementEdge>{{2,3}} &&
-        history.messages().size() == 3 ? 0 : 1;
+        history.messages().size() == 3;
+    if (!previous_ok) return 1;
+    sco::History preferences;
+    const std::array raw{sco::MessageView{1,sco::Role::user,"My preferred database is SQLite.",sco::MessageKind::plain_text}};
+    if (!preferences.append(raw).ok()) return 1;
+    const auto extracted=sco::extract_preferences(preferences,{preferences.revision()});
+    if (!extracted.ok() || extracted.candidates.size()!=1 ||
+        extracted.candidates[0].field!=sco::PreferenceField::database || !preferences.records().empty()) return 1;
+    const std::array proposed{extracted.candidates[0].record};
+    return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }

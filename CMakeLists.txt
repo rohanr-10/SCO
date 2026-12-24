@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.5.0 LANGUAGES CXX)
+project(SCO VERSION 0.6.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -20,7 +20,7 @@ function(sco_set_warnings target)
     endif()
 endfunction()
 
-add_library(sco_core STATIC src/context.cpp src/history.cpp src/redundancy.cpp src/resolution.cpp src/compiler.cpp)
+add_library(sco_core STATIC src/context.cpp src/history.cpp src/redundancy.cpp src/resolution.cpp src/compiler.cpp src/extraction.cpp)
 add_library(SCO::core ALIAS sco_core)
 set_target_properties(sco_core PROPERTIES EXPORT_NAME core CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_compile_features(sco_core PUBLIC cxx_std_20)
@@ -73,6 +73,14 @@ if(BUILD_TESTING)
                           protected_tail dependency protection stale invalid duplicate witness limits
                           resolution_failure chronology oracle concurrent ownership preservation chain unicode atomic)
         add_test(NAME sco.compiler.${case} COMMAND sco_compiler_tests ${case})
+    endforeach()
+    add_executable(sco_extraction_tests tests/extraction_tests.cpp)
+    target_link_libraries(sco_extraction_tests PRIVATE SCO::core Threads::Threads)
+    set_target_properties(sco_extraction_tests PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_extraction_tests)
+    foreach(case IN ITEMS empty grammar forms adversarial roles annotations cursor stale limits
+                          budget overflow ownership repeatability oracle concurrent pipeline)
+        add_test(NAME sco.extraction.${case} COMMAND sco_extraction_tests ${case})
     endforeach()
 endif()
 

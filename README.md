@@ -61,3 +61,11 @@ trusted host grants and recomputed slot evidence can produce a smaller owned
 message candidate while retaining source history, protected messages and
 known dependencies. No grants means no optimization. Candidates are not
 forwardable without downstream validation. See `docs/phase5-compiler.md`.
+
+## Phase 6: bounded preference extraction
+
+Version 0.6.0 adds `<sco/extraction.hpp>` and `extract_preferences`, a
+read-only, exact grammar recognizer for source-anchored user preference
+candidates. The host retains annotation and omission authority. This is a
+restricted natural-language extraction foundation, not a general semantic
+parser. See `docs/phase6-extraction.md` for the grammar and open research gates.
