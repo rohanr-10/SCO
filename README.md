@@ -128,3 +128,11 @@ newly processed token counts under a trusted no-reuse or isolated-prefix
 cache contract. Unknown cache state denies optimization. This is not a
 latency guarantee or a forwarding authorization. See
 [the policy contract](docs/phase8-cache-policy.md) for assumptions and open gates.
+
+### Phase 8.4.2a — development replay
+
+The opt-in `sco_replay_cases` and `benchmarks/run_replay.py` provide a registered
+six-episode, 18-checkpoint teacher-forced cold F/O smoke harness using the real
+C++ compiler and forwarding gate. This is not a held-out corpus or production
+adapter. See [development replay](docs/phase8-replay-development.md) for the
+registration contract, measured overhead and remaining research gates.
