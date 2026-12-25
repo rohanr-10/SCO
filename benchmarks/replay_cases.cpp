@@ -184,7 +184,7 @@ const Episode & lookup(std::string_view name) {
     for (const auto & e : episodes()) if (e.name == name) return e;
     throw std::runtime_error("unknown episode");
 }
-void run(const Episode & ep, std::size_t checkpoint, bool assess, std::size_t full_n, std::size_t reduced_n, std::string_view fault = {}) {
+void run(const Episode & ep, std::size_t checkpoint, bool assess, std::size_t full_n, std::size_t reduced_n, std::string_view fault = {}, std::size_t mask = 0) {
     require(checkpoint < ep.checkpoints.size());
     const auto start = std::chrono::steady_clock::now();
     History h;
@@ -213,24 +213,33 @@ void run(const Episode & ep, std::size_t checkpoint, bool assess, std::size_t fu
     if (fault == "pin") pins.push_back(2);
     if (fault == "dependency") dependencies.push_back({static_cast<std::uint64_t>(cp.end),2});
     if (fault == "stale") --revision;
-    const CompileRequest request{revision,declarations,cp.grants,dependencies,pins};
+    // Nonzero mask selects a subset of the registered grants, never a new grant.
+    // The ordinary emit/assess and fault-test protocol stays byte-compatible.
+    auto selected = cp.grants;
+    if (mask != 0) {
+        require(cp.grants.size() <= 4 && mask < (std::size_t{1} << cp.grants.size()));
+        selected.clear();
+        for (std::size_t i=0;i<cp.grants.size();++i)
+            if ((mask & (std::size_t{1} << i)) != 0) selected.push_back(cp.grants[i]);
+    }
+    const CompileRequest request{revision,declarations,selected,dependencies,pins};
     auto candidate = compile_context(h,request);
     if (!fault.empty() && fault != "tamper") {
         require(!candidate.ok() && candidate.messages.empty() && candidate.omissions.empty());
         return;
     }
-    require(candidate.ok() && candidate.omissions.size() == cp.grants.size());
+    require(candidate.ok() && candidate.omissions.size() == selected.size());
     // Independent partition against the authored grants, exact bytes and IDs.
     std::size_t j=0;
     for (const auto & m : h.messages()) {
         bool omit=false;
-        for (const auto & g : cp.grants) if (g.omit_record == m.source_id) omit=true;
+        for (const auto & g : selected) if (g.omit_record == m.source_id) omit=true;
         if (!omit) { require(j < candidate.messages.size() && candidate.messages[j] == m); ++j; }
     }
     require(j == candidate.messages.size());
-    for (std::size_t i=0;i<cp.grants.size();++i) {
+    for (std::size_t i=0;i<selected.size();++i) {
         const auto & e = candidate.omissions[i];
-        require(e.grant == cp.grants[i] && e.omitted_source == e.grant.omit_record && e.retained_source == e.grant.witness_record);
+        require(e.grant == selected[i] && e.omitted_source == e.grant.omit_record && e.retained_source == e.grant.witness_record);
     }
     if (fault == "tamper") candidate.messages.front().text = "changed";
     if (assess || !fault.empty()) {
@@ -240,7 +249,7 @@ void run(const Episode & ep, std::size_t checkpoint, bool assess, std::size_t fu
         const auto g = verify_candidate(h,input,request,candidate,{},[](std::span<const Message>,std::span<const Message>,void * p){return *static_cast<CandidateAssessment *>(p);},&a,true);
         const bool approved = g.decision == ForwardDecision::use_candidate;
         if (fault == "tamper") { require(!approved && g.messages.empty()); return; }
-        require(approved == (!cp.grants.empty() && reduced_n > 0 && reduced_n < full_n));
+        require(approved == (!selected.empty() && reduced_n > 0 && reduced_n < full_n));
         if (approved) require(g.messages == candidate.messages && g.omissions == candidate.omissions);
         std::cout << "{\"approved\":" << (approved?"true":"false") << ",\"messages\":";
         messages(approved ? std::span<const Message>(g.messages) : h.messages());
@@ -253,7 +262,7 @@ void run(const Episode & ep, std::size_t checkpoint, bool assess, std::size_t fu
     std::cout << ",\"candidate\":"; messages(candidate.messages);
     std::cout << ",\"records\":"; array(h.records(),[](const SemanticRecord & r){std::cout << '[' << r.record_id << ',' << r.source_id << ',' << r.begin << ',' << r.end << ',' << static_cast<unsigned>(r.kind) << ']';});
     std::cout << ",\"declarations\":"; array(std::span<const SlotDeclaration>(declarations),[](const SlotDeclaration & d){std::cout << '[' << d.record_id << ',' << d.slot.scope_id << ',' << d.slot.key_id << ',' << static_cast<unsigned>(d.update) << ',' << d.replaces << ']';});
-    std::cout << ",\"grants\":"; grants(cp.grants);
+    std::cout << ",\"grants\":"; grants(selected);
     std::cout << ",\"dependencies\":"; array(std::span<const SourceDependency>(dependencies),[](const SourceDependency & d){std::cout << '[' << d.dependent_source << ',' << d.required_source << ']';});
     std::cout << ",\"pins\":"; array(std::span<const std::uint64_t>(pins),[](std::uint64_t n){std::cout << n;});
     std::cout << "}\n";
@@ -265,7 +274,13 @@ int main(int argc,char **argv) {
             std::cout << "{\"episodes\":"; array(std::span<const Episode>(episodes()),[](const Episode & e){std::cout << "{\"name\":"; write_string(e.name); std::cout << ",\"checkpoints\":" << e.checkpoints.size() << '}';}); std::cout << "}\n";
         } else if (argc == 4 && std::string_view(argv[1]) == "emit") run(lookup(argv[2]),number(argv[3]),false,0,0);
         else if (argc == 6 && std::string_view(argv[1]) == "assess") run(lookup(argv[2]),number(argv[3]),true,number(argv[4]),number(argv[5]));
-        else if (argc == 3 && std::string_view(argv[1]) == "selftest") {
+        else if (argc == 5 && std::string_view(argv[1]) == "emit_subset") {
+            const auto mask = number(argv[4]); require(mask != 0);
+            run(lookup(argv[2]),number(argv[3]),false,0,0,{},mask);
+        } else if (argc == 7 && std::string_view(argv[1]) == "assess_subset") {
+            const auto mask = number(argv[4]); require(mask != 0);
+            run(lookup(argv[2]),number(argv[3]),true,number(argv[5]),number(argv[6]),{},mask);
+        } else if (argc == 3 && std::string_view(argv[1]) == "selftest") {
             const std::string_view fault = argv[2];
             if (fault == "unsupported") {
                 for (const MessageView m : {MessageView{1,Role::tool,"tool result",MessageKind::plain_text},MessageView{1,U,"structured",MessageKind::structured}}) {

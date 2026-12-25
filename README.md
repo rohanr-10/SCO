@@ -150,3 +150,10 @@ v0.8.7 experiment without generating responses, reconciles measured accounting,
 and evaluates conditional causal schedules and hindsight shortest paths.
 See [trajectory cost analysis](docs/phase8-trajectory-cost.md). No live cache
 authority or general semantic qualification is implied.
+
+### Phase 8.4.4d — prefix feasibility
+
+`benchmarks/run_prefix.py` exhausts bounded subsets of existing authored grants,
+recaptures and verifies historical token arrays, and compares restricted and
+expanded trajectory oracles. It never calls completion or authorizes live
+forwarding. See [prefix feasibility](docs/phase8-prefix-feasibility.md).
