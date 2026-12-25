@@ -1,4 +1,5 @@
 #include "sco/projection.hpp"
+#include "projection_validation.hpp"
 #include <algorithm>
 
 namespace sco {
@@ -52,55 +53,68 @@ bool eligible(const ProjectionFieldView & field) noexcept {
 }
 } // namespace
 
-ProjectionResult plan_ingestion_projection(const ProjectionRequest & request, ProjectionLimits limits) noexcept {
+detail::ProjectionValidation detail::validate_projection_source(
+    const ProjectionRequest & request, ProjectionLimits limits,
+    std::size_t initial_bytes, std::uint64_t previous_id) noexcept {
+    const auto invalid = [](ProjectionError error) noexcept {
+        return ProjectionValidation{error,0,0};
+    };
     if (limits.max_deliveries == 0 || limits.max_deliveries > max_projection_deliveries ||
         limits.max_source_bytes == 0 || limits.max_source_bytes > max_projection_source_bytes ||
         limits.max_comparison_bytes == 0 || limits.max_comparison_bytes > max_projection_comparison_bytes)
-        return reject(ProjectionError::invalid_limits);
+        return invalid(ProjectionError::invalid_limits);
     if (request.lifetime.empty() || request.lifetime.size() > max_projection_identity_bytes)
-        return reject(ProjectionError::invalid_lifetime);
-    if (request.source.size() > limits.max_deliveries) return reject(ProjectionError::source_limit);
-    if (request.committed_prefix.size() > request.source.size()) return reject(ProjectionError::invalid_prefix);
+        return invalid(ProjectionError::invalid_lifetime);
+    if (request.source.size() > limits.max_deliveries) return invalid(ProjectionError::source_limit);
+    if (request.committed_prefix.size() > request.source.size()) return invalid(ProjectionError::invalid_prefix);
     Budget budget{limits.max_comparison_bytes};
-    std::size_t total = 0;
-    std::uint64_t last = 0;
+    if (initial_bytes > limits.max_source_bytes) return invalid(ProjectionError::source_limit);
+    std::size_t total = initial_bytes;
+    std::uint64_t last = previous_id;
     for (const auto & field : request.source) {
         if (field.source_id <= last || !valid_role(field.role) ||
             field.lifetime.empty() || field.lifetime.size() > max_projection_identity_bytes ||
             field.payload.size() > max_projection_field_bytes ||
             field.metadata.size() > max_projection_metadata_bytes ||
             field.authorization.size() > max_projection_metadata_bytes)
-            return reject(ProjectionError::invalid_field);
+            return invalid(ProjectionError::invalid_field);
         if (!budget.equal(field.lifetime,request.lifetime))
-            return reject(budget.exhausted ? ProjectionError::comparison_limit : ProjectionError::invalid_lifetime);
+            return invalid(budget.exhausted ? ProjectionError::comparison_limit : ProjectionError::invalid_lifetime);
         last = field.source_id;
         std::size_t metadata = 0;
         if (!add_bounded(metadata,field.lifetime.size(),max_projection_metadata_bytes) ||
             !add_bounded(metadata,field.metadata.size(),max_projection_metadata_bytes) ||
             !add_bounded(metadata,field.authorization.size(),max_projection_metadata_bytes))
-            return reject(ProjectionError::source_limit);
+            return invalid(ProjectionError::source_limit);
         const auto id = components(field.identity);
         if (field.kind == ProjectionFieldKind::immutable_snapshot) {
             // This first adapter contract only allows host-owned inert fields
             // within user/developer envelopes. Other roles remain protected.
             if ((field.role != Role::user && field.role != Role::developer) ||
                 (field.repeat_authorized && field.authorization.empty()))
-                return reject(ProjectionError::invalid_field);
+                return invalid(ProjectionError::invalid_field);
             for (const auto value : id) {
                 if (value.empty() || value.size() > max_projection_identity_bytes)
-                    return reject(ProjectionError::invalid_field);
+                    return invalid(ProjectionError::invalid_field);
                 if (!add_bounded(metadata,value.size(),max_projection_metadata_bytes))
-                    return reject(ProjectionError::source_limit);
+                    return invalid(ProjectionError::source_limit);
             }
         } else if (field.kind == ProjectionFieldKind::protected_field) {
             if (field.repeat_authorized || field.envelope_omission_safe || !field.authorization.empty() ||
                 std::any_of(id.begin(),id.end(),[](std::string_view v){return !v.empty();}))
-                return reject(ProjectionError::invalid_field);
-        } else return reject(ProjectionError::invalid_field);
+                return invalid(ProjectionError::invalid_field);
+        } else return invalid(ProjectionError::invalid_field);
         if (!add_bounded(total,metadata,limits.max_source_bytes) ||
             !add_bounded(total,field.payload.size(),limits.max_source_bytes))
-            return reject(ProjectionError::source_limit);
+            return invalid(ProjectionError::source_limit);
     }
+    return {ProjectionError::none,total,budget.used};
+}
+
+ProjectionResult plan_ingestion_projection(const ProjectionRequest & request, ProjectionLimits limits) noexcept {
+    const auto validation = detail::validate_projection_source(request,limits);
+    if (validation.error != ProjectionError::none) return reject(validation.error);
+    Budget budget{limits.max_comparison_bytes,validation.comparison_units};
     try {
         ProjectionResult result;
         result.dispositions.reserve(request.source.size());

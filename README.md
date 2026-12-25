@@ -167,3 +167,11 @@ committed dispositions and proposes only incoming exact-repeat suppression
 with direct retained witnesses. It neither changes the existing compiler nor
 authorizes live inference. Read the [D4a contract](docs/phase8-ingestion-planner.md)
 for the restricted input, limits and remaining lifecycle/adapter gates.
+
+### Experimental D4b local projection ownership
+
+`<sco/projection_session.hpp>` adds bounded owned admission and local
+prepare/reserve/receipt/rebuild transitions (0.9.1). Projection is disabled
+by default. The API is a local research state machine, not permission to
+send requests or proof of actual model visibility/cache authority. See
+[`docs/phase8-projection-session.md`](docs/phase8-projection-session.md).

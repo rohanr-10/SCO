@@ -1,5 +1,6 @@
 #include <sco/compiler.hpp>
 #include <sco/projection.hpp>
+#include <sco/projection_session.hpp>
 #include <sco/cache_policy.hpp>
 #include <sco/verification.hpp>
 #include <sco/extraction.hpp>
@@ -60,6 +61,12 @@ int main() {
         sco::ProjectionFieldKind::immutable_snapshot,"state","data",{"o","d","s","schema","obj","1"},"auth",true,true}};
     const auto projection=sco::plan_ingestion_projection({"l",fields,{},true});
     if (!projection.ok() || projection.new_omissions!=1 || projection.dispositions[1].witness_source!=1) return 1;
+    sco::ProjectionSession session("l");
+    if (!session.admit(fields).ok()) return 1;
+    const auto local=session.prepare("local test");
+    if (!local.ok() || local.plan.dispositions.size()!=2 || !session.reserve_local(local.plan).ok() ||
+        !session.begin_local(local.plan).ok() || !session.finish_local(local.plan,sco::ProjectionOutcome::accepted,"test").ok() ||
+        session.state().f!=1) return 1;
     const std::array proposed{extracted.candidates[0].record};
     return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }
