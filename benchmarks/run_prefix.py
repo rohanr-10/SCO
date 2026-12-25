@@ -1,5 +1,7 @@
 """Bounded authored-grant subset feasibility; template/tokenize only, no completion."""
 import argparse
+from datetime import date
+import re
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -14,6 +16,33 @@ from run_llama import Server, native, require, integer, duration, sha, MAX_RESPO
 MAX_GRANTS = 4
 MAX_SUBSETS = 128
 MAX_STEPS = 256
+
+
+MONTHS = ('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')
+
+
+def validate_template_date(value):
+    match = re.fullmatch(r'([0-9]{2}) ([A-Za-z]{3}) ([0-9]{4})', value) if isinstance(value,str) else None
+    require(match is not None and match[2] in MONTHS, 'template date must be DD Mon YYYY (English)')
+    try:
+        date(int(match[3]),MONTHS.index(match[2])+1,int(match[1]))
+    except ValueError:
+        require(False,'invalid template calendar date')
+    return value
+
+
+class DatePinnedServer:
+    """Pin the template input; never rewrite prompt text or token arrays."""
+    def __init__(self, server, template_date):
+        self.server = server
+        self.template_date = validate_template_date(template_date)
+
+    def call(self, path, payload=None):
+        if path == '/apply-template':
+            require(isinstance(payload,dict) and 'chat_template_kwargs' not in payload,
+                    'unexpected template input override')
+            payload = dict(payload,chat_template_kwargs={'date_string':self.template_date})
+        return self.server.call(path,payload)
 
 
 def masks(fixture):
@@ -48,7 +77,7 @@ def capture(server, exe, manifest, old_rows):
     rows = []
     for f, old in zip(manifest['fixtures'], old_rows):
         full, _ = replay.render(server, f['original'])
-        require(full == old['choices']['F'], 'recaptured original token mismatch')
+        require(full == old['choices']['F'], f"recaptured original token mismatch: {f['episode']}/{f['checkpoint']}")
         choices = {'F': full}
         audit = []
         full_mask = (1 << len(f['grants'])) - 1
@@ -176,10 +205,12 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ('manifest','historical-report','catalog','output','exe','historical-exe','shadow-exe','model-file','engine-bin'):
         p.add_argument('--'+k,type=Path,required=True)
+    p.add_argument('--template-date',required=True,help='Historical template date, DD Mon YYYY (English)')
     p.add_argument('--port',type=int,default=8087)
     p.add_argument('--timeout',type=int,default=30)
     a=p.parse_args()
     require(not a.output.exists() and 1<=a.port<=65535 and 1<=a.timeout<=600,'output or arguments invalid')
+    template_date=validate_template_date(a.template_date)
     m,report,catalog=map(tr.read,(a.manifest,a.historical_report,a.catalog))
     previous=tr.analyze(m,catalog,report)
     exe,old,shadow,model,engine=(x.resolve(strict=True) for x in (a.exe,a.historical_exe,a.shadow_exe,a.model_file,a.engine_bin))
@@ -191,12 +222,12 @@ def main():
     server=Server(a.port,a.timeout)
     before=seq.preflight(server,model)
     require(replay.canonical(before)==replay.canonical(catalog.get('observed_server')), 'server/catalog property mismatch')
-    rows=capture(server,exe,m,catalog['rows'])
+    rows=capture(DatePinnedServer(server,template_date),exe,m,catalog['rows'])
     require(seq.preflight(server,model)==before,'server properties changed')
     result=evaluate(rows)
     require(result['policies']['all_grants_lower']['new_tokens_lower']==previous['policies']['oracle_lower']['new_tokens_lower'] and
             result['policies']['all_grants_upper']['new_tokens_upper']==previous['policies']['oracle_upper']['new_tokens_upper'], 'original oracle reconciliation failed')
-    result.update(schema='sco-prefix-feasibility-v1',scope='authored grants only; conditional offline analysis, no new semantic authority',
+    result.update(schema='sco-prefix-feasibility-v2',template_rendering=dict(chat_template_kwargs={'date_string':template_date},historical_token_identity_verified=True),scope='authored grants only; conditional offline analysis, no new semantic authority',
                   manifest_sha256=replay.digest(m),historical_report_sha256=replay.digest(report),old_catalog_sha256=replay.digest(catalog),
                   evaluator_sha256=sha(Path(__file__)),subset_binary_sha256=sha(exe),rows_sha256=replay.digest(rows),rows=rows,
                   generation_suffix_budget=replay.N_PREDICT,completion_requests=0,actual_cache_authority=False,live_cache_aware_qualified=False,

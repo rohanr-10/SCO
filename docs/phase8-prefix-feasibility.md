@@ -63,6 +63,21 @@ requests are made. The output records chosen paths, candidate transitions,
 subset evidence, token arrays for admitted choices, input digests and scope.
 Digests bind data but are not signatures or independent runtime attestation.
 
+## Date-pinning correction (v0.8.9.1 evaluator)
+
+The December 26, 2026 diagnostic observed 0/47 exact recaptures with the
+server default and 47/47 with `chat_template_kwargs.date_string` set to
+`25 Dec 2026`. Llama 3.1 rendered a different date in its system header.
+The prefix CLI now requires `--template-date "DD Mon YYYY"` (English,
+valid calendar date) and injects that value on every `/apply-template`
+request, including proper subsets. It does not alter tokenizer inputs,
+rewrite rendered prompts, or relax any historical equality check. A server
+that ignores the override and returns different tokens still fails closed.
+The v2 output records requested template arguments and successful historical
+token comparisons. Historical artifacts remain unchanged. This is a scoped
+prefix-evaluator correction, not general template attestation or a retrofit
+of older runners. The native library and existing binaries are unchanged.
+
 ## Decision gate
 
 If expanded oracles yield no improvement, close this finite candidate-space

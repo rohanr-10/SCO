@@ -86,6 +86,48 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ContractError):
                 pf.capture(FakeServer(),EXE,self.manifest,rows)
 
+    def test_template_date_validation(self):
+        for value in ('25 Dec 2026','29 Feb 2024','01 Jan 2027'):
+            self.assertEqual(pf.validate_template_date(value),value)
+        for value in (None,True,'','2026-12-25','25 dec 2026','31 Apr 2026','29 Feb 2026','00 Jan 2026','1 Jan 2026','01 Jan 0000','25 Dec 2026\n'):
+            with self.assertRaises(ContractError):pf.validate_template_date(value)
+
+    def test_template_date_wire(self):
+        class Recorder:
+            def __init__(self):self.calls=[]
+            def call(self,path,payload):
+                self.calls.append((path,copy.deepcopy(payload)))
+                return {'ok':True}
+        raw=Recorder();server=pf.DatePinnedServer(raw,'25 Dec 2026')
+        payload={'messages':[{'role':'user','content':'test'}]}
+        original=copy.deepcopy(payload)
+        self.assertEqual(server.call('/apply-template',payload),{'ok':True})
+        self.assertEqual(payload,original)
+        self.assertEqual(raw.calls[-1],('/apply-template',dict(original,chat_template_kwargs={'date_string':'25 Dec 2026'})))
+        for path,body in (('/health',None),('/tokenize',{'content':'test'})):
+            server.call(path,body)
+            self.assertEqual(raw.calls[-1],(path,body))
+        with self.assertRaises(ContractError):server.call('/apply-template',dict(payload,chat_template_kwargs={}))
+
+    def test_date_sensitive_recapture(self):
+        class DateFake(FakeServer):
+            def __init__(self,ignore=False):
+                super().__init__();self.ignore=ignore
+            def call(self,path,payload):
+                result=super().call(path,payload)
+                if path=='/apply-template':
+                    value='26 Dec 2026' if self.ignore else payload.get('chat_template_kwargs',{}).get('date_string','26 Dec 2026')
+                    result['prompt']='Today Date: '+value+'\n'+result['prompt']
+                return result
+        old=tr.capture(pf.DatePinnedServer(DateFake(),'25 Dec 2026'),EXE,self.manifest)
+        for server in (DateFake(),pf.DatePinnedServer(DateFake(),'26 Dec 2026'),pf.DatePinnedServer(DateFake(True),'25 Dec 2026')):
+            with self.assertRaisesRegex(ContractError,'recaptured original token mismatch'):
+                pf.capture(server,EXE,self.manifest,old)
+        raw=DateFake();rows=pf.capture(pf.DatePinnedServer(raw,'25 Dec 2026'),EXE,self.manifest,old)
+        self.assertEqual(raw.render_count,51)
+        self.assertFalse(raw.calls)
+        self.assertEqual(pf.evaluate(rows)['counts']['admitted_subsets'],14)
+
     def test_prefix_sufficient_exhaustive(self):
         # Every certified pair must dominate for all generated suffixes in this
         # finite alphabet, including zero-length suffix and final-token cap.
@@ -154,11 +196,11 @@ class Tests(unittest.TestCase):
             catalog=dict(self.catalog,manifest_sha256=replay.digest(m),observed_server=properties)
             for name,obj in [('m',m),('r',report),('c',catalog)]:replay.write_new(root/name,obj)
             argv=['run_prefix.py','--manifest',str(root/'m'),'--historical-report',str(root/'r'),'--catalog',str(root/'c'),'--output',str(root/'o'),
-                  '--exe',str(EXE),'--historical-exe',str(EXE),'--shadow-exe',str(EXE),'--model-file',str(model),'--engine-bin',str(engine)]
+                  '--template-date','25 Dec 2026','--exe',str(EXE),'--historical-exe',str(EXE),'--shadow-exe',str(EXE),'--model-file',str(model),'--engine-bin',str(engine)]
             s=FakeServer()
             with patch.object(sys,'argv',argv),patch.object(pf,'Server',return_value=s),patch.object(seq,'preflight',return_value=properties):
                 self.assertEqual(pf.main(),0)
-            r=tr.read(root/'o');self.assertEqual(r['completion_requests'],0);self.assertFalse(r['live_cache_aware_qualified']);self.assertFalse(s.calls)
+            r=tr.read(root/'o');self.assertEqual(r['template_rendering'],dict(chat_template_kwargs={'date_string':'25 Dec 2026'},historical_token_identity_verified=True));self.assertEqual(r['completion_requests'],0);self.assertFalse(r['live_cache_aware_qualified']);self.assertFalse(s.calls)
             (root/'o').unlink();model.write_bytes(b'wrong')
             with patch.object(sys,'argv',argv),patch.object(pf,'Server',side_effect=AssertionError('network')),self.assertRaises(ContractError):pf.main()
             self.assertFalse((root/'o').exists())

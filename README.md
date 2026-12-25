@@ -156,4 +156,5 @@ authority or general semantic qualification is implied.
 `benchmarks/run_prefix.py` exhausts bounded subsets of existing authored grants,
 recaptures and verifies historical token arrays, and compares restricted and
 expanded trajectory oracles. It never calls completion or authorizes live
-forwarding. See [prefix feasibility](docs/phase8-prefix-feasibility.md).
+forwarding. Supply the explicit historical `--template-date "DD Mon YYYY"`
+when recapturing tokens. See [prefix feasibility](docs/phase8-prefix-feasibility.md).
