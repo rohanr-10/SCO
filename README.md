@@ -142,3 +142,11 @@ registration contract, measured overhead and remaining research gates.
 The opt-in `sco_cache_shadow` and `benchmarks/run_sequential.py` measure warm
 F/O replay and conditional cache-work estimates. They do not authorize live
 cache-aware forwarding. See [sequential cache diagnostic](docs/phase8-sequential-cache.md).
+
+### Phase 8.4.4c-a — offline trajectory analysis
+
+`benchmarks/run_trajectory.py` reconstructs token arrays from the registered
+v0.8.7 experiment without generating responses, reconciles measured accounting,
+and evaluates conditional causal schedules and hindsight shortest paths.
+See [trajectory cost analysis](docs/phase8-trajectory-cost.md). No live cache
+authority or general semantic qualification is implied.

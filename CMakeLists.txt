@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.8.7 LANGUAGES CXX)
+project(SCO VERSION 0.8.8 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -174,6 +174,8 @@ if(SCO_BUILD_BENCHMARKS)
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_comparative.py --exe $<TARGET_FILE:sco_replay_cases>)
         add_test(NAME sco.sequential.protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_sequential.py --exe $<TARGET_FILE:sco_replay_cases> --shadow-exe $<TARGET_FILE:sco_cache_shadow>)
+        add_test(NAME sco.trajectory.protocol COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_trajectory.py --exe $<TARGET_FILE:sco_replay_cases>)
         add_test(NAME sco.benchmark.cache_protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_cache.py --exe $<TARGET_FILE:sco_benchmark_cases>)
     endif()
