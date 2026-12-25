@@ -55,14 +55,52 @@ class Tests(unittest.TestCase):
         cls.repeat = next(r for r in cls.rows if r['episode']=='repeat' and r['checkpoint']==2)
 
     def test_registry_and_partition(self):
-        self.assertEqual(len(self.rows),18)
-        self.assertEqual(sum(bool(r['grants']) for r in self.rows),3)
-        self.assertEqual(sum(len(r['grants']) for r in self.rows),3)
+        self.assertEqual(len(self.rows),37)
+        self.assertEqual(sum(bool(r['grants']) for r in self.rows),10)
+        self.assertEqual(sum(len(r['grants']) for r in self.rows),12)
         for row in self.rows:
             with self.subTest(episode=row['episode'],checkpoint=row['checkpoint']):
                 self.assertEqual(native(EXE,'assess',row['episode'],row['checkpoint'],100,50)['approved'],bool(row['grants']))
                 self.assertEqual(native(EXE,'assess',row['episode'],row['checkpoint'],100,100)['messages'],row['original'])
         self.assertEqual(replay.digest(self.rows),replay.digest(replay.corpus(EXE)))
+
+    def test_legacy_corpus_identity(self):
+        # Original v0.8.3 corpus digest from the registered pilot campaign.
+        legacy = [r for r in self.rows if r['episode'] in replay.EPISODES[:6]]
+        self.assertEqual(len(legacy), 18)
+        self.assertEqual(replay.digest(legacy), '53658f826614147ba4bb2e5c8c97ae7fddf393960c02fd473fa4a6b86b6775f6')
+
+    def test_reintroduced_history_and_multi_omission(self):
+        by_key = {(r['episode'], r['checkpoint']): r for r in self.rows}
+        for name, current, historical, restored in (
+                ('incident', 0, 1, [2]), ('build_report', 2, 3, [2]),
+                ('event_plan', 1, 2, [2,4]), ('shipping_chain', 0, 1, [4])):
+            with self.subTest(name=name):
+                before = by_key[name, current]
+                after = by_key[name, historical]
+                self.assertEqual([g[0] for g in before['grants']], restored)
+                self.assertEqual(after['grants'], [])
+                self.assertEqual(after['original'], after['candidate'])
+                self.assertTrue(all(before['original'][n-1] == after['candidate'][n-1] for n in restored))
+                self.assertNotIn(restored[0], [m['id'] for m in before['candidate']])
+
+    def test_all_fixtures_render_offline(self):
+        for row in self.rows:
+            for field in ('original', 'candidate'):
+                with self.subTest(name=row['episode'], checkpoint=row['checkpoint'], field=field):
+                    tokens, _ = replay.render(FakeServer(), row[field])
+                    self.assertTrue(tokens)
+
+    def test_witness_and_reason_tampering(self):
+        original = replay.native
+        for field, value in ((1, 4), (2, 1)):
+            def altered(exe, *args):
+                row = original(exe, *args)
+                if args[0] == 'emit':
+                    row['grants'][0][field] = value
+                return row
+            with patch.object(replay, 'native', altered), self.assertRaises(ContractError):
+                replay.immutable_fixture(EXE, 'repeat', 2)
 
     def test_actual_native_gate(self):
         s=FakeServer()
@@ -114,16 +152,16 @@ class Tests(unittest.TestCase):
                 s.answers.extend(r['expected'] for r in self.rows if r['episode']==name)
         report=replay.campaign(s,EXE,{'settings':{'repeats':1},'fixtures':self.rows})
         self.assertTrue(report['complete'] and report['quality_gate_pass'])
-        self.assertEqual(report['completed_requests'],36)
-        self.assertEqual(report['paired']['approved'],3)
-        self.assertEqual(report['paired']['both_correct'],18)
-        self.assertEqual(len(report['episode_trajectories']),6)
+        self.assertEqual(report['completed_requests'],74)
+        self.assertEqual(report['paired']['approved'],10)
+        self.assertEqual(report['paired']['both_correct'],37)
+        self.assertEqual(len(report['episode_trajectories']),12)
         self.assertFalse(s.answers)
 
     def test_partial_campaign(self):
         r=replay.campaign(FakeServer('cache'),EXE,{'settings':{'repeats':1},'fixtures':self.rows})
         self.assertFalse(r['complete'] or r['quality_gate_pass'])
-        self.assertEqual(r['planned_requests'],36)
+        self.assertEqual(r['planned_requests'],74)
         self.assertEqual(len(r['errors']),1)
 
     def test_registration_mismatch_before_network(self):

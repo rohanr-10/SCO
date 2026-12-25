@@ -13,10 +13,26 @@ from run_llama import Server, native, require, integer, duration, sha, MAX_RESPO
 
 N_PREDICT = 128
 MAX_PROMPT = 7168
-EPISODES = ('repeat', 'update', 'scope', 'history', 'dependency', 'ordinary')
-# Review obligations independent of the native compiler output. This is an
-# internally authored pilot, not independent held-out annotation.
-OMISSIONS = {('repeat', 1): [2], ('repeat', 2): [2], ('update', 1): [2]}
+# Independently registered checkpoint lengths and exact omission evidence.
+# These are internally authored development cases, not independent labels.
+CHECKPOINT_LENGTHS = {
+    'repeat': (5, 7, 9), 'update': (5, 7, 9), 'scope': (5, 7, 9),
+    'history': (5, 7, 9), 'dependency': (5, 7, 9), 'ordinary': (5, 7, 9),
+    'incident': (8, 10, 12), 'build_report': (10, 12, 14, 16),
+    'event_plan': (10, 12, 14), 'release_constraint': (10, 12, 14),
+    'shipping_chain': (10, 12, 14), 'conflicting_reports': (10, 12, 14),
+}
+EPISODES = tuple(CHECKPOINT_LENGTHS)
+# [omitted record/source, retained witness, reason (repeat=0, replacement=1)]
+AUTHORIZED = {
+    ('repeat', 1): [[2, 3, 0]], ('repeat', 2): [[2, 3, 0]],
+    ('update', 1): [[2, 3, 1]], ('incident', 0): [[2, 4, 1]],
+    ('build_report', 0): [[2, 6, 0]], ('build_report', 1): [[2, 6, 0]],
+    ('build_report', 2): [[2, 6, 0]],
+    ('event_plan', 0): [[2, 6, 0], [4, 8, 0]],
+    ('event_plan', 1): [[2, 6, 0], [4, 8, 0]],
+    ('shipping_chain', 0): [[4, 6, 1]],
+}
 
 
 def immutable_fixture(exe, name, index):
@@ -26,15 +42,16 @@ def immutable_fixture(exe, name, index):
     row.pop('compile_us')  # nondeterministic timing excluded from registration
     require(isinstance(row['expected'], str) and row['expected'], 'missing expected answer')
     full, reduced = row['original'], row['candidate']
-    require(isinstance(full, list) and len(full) == 5 + 2*index, 'wrong checkpoint length')
+    require(isinstance(full, list) and len(full) == CHECKPOINT_LENGTHS[name][index], 'wrong checkpoint length')
     for i, m in enumerate(full, 1):
         require(set(m) == {'id', 'role', 'kind', 'content'} and type(m['id']) is int and m['id'] == i
                 and m['kind'] == 'plain_text' and m['role'] in ('system', 'user', 'assistant')
                 and isinstance(m['content'], str) and m['content'], 'invalid fixture message')
     require(full[0]['role'] == 'system' and full[-1]['role'] == 'user', 'unexpected role order')
-    removed = OMISSIONS.get((name, index), [])
+    authorized = AUTHORIZED.get((name, index), [])
+    removed = [g[0] for g in authorized]
     require(reduced == [m for m in full if m['id'] not in removed], 'unauthorized source change')
-    require([g[0] for g in row['grants']] == removed, 'grant coverage mismatch')
+    require(row['grants'] == authorized, 'grant evidence mismatch')
     retained = {m['id'] for m in reduced}
     require(all(m['id'] in retained for m in full if m['role'] != 'user') and
             all(m['id'] in retained for m in full[-4:]) and
@@ -45,11 +62,11 @@ def immutable_fixture(exe, name, index):
 
 
 def corpus(exe):
-    require(native(exe, 'list') == {'episodes': [{'name': n, 'checkpoints': 3} for n in EPISODES]}, 'registry mismatch')
+    require(native(exe, 'list') == {'episodes': [{'name': n, 'checkpoints': len(CHECKPOINT_LENGTHS[n])} for n in EPISODES]}, 'registry mismatch')
     rows = []
     for name in EPISODES:
         previous = []
-        for index in range(3):
+        for index in range(len(CHECKPOINT_LENGTHS[name])):
             row = immutable_fixture(exe, name, index)
             require(row['original'][:len(previous)] == previous, 'nonappend-only transcript')
             previous = row['original']
@@ -154,7 +171,7 @@ def request(server, exe, fixture, arm, seed, model_path=None):
 
 def register(args, exe, model, engine):
     rows = corpus(exe)
-    return {'schema': 'sco-replay-development-manifest-v1', 'scope': 'six internally authored short pilot episodes; not held-out',
+    return {'schema': 'sco-replay-development-manifest-v1', 'scope': 'twelve internally authored development episodes; not held-out',
             'source_tree_operator': args.source_tree, 'engine_revision_operator': args.engine_revision,
             'fixture_sha256': sha(exe), 'runner_sha256': sha(Path(__file__)),
             'transport_sha256': sha(Path(__file__).with_name('run_llama.py')),
