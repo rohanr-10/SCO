@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.8.5 LANGUAGES CXX)
+project(SCO VERSION 0.8.6 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -151,6 +151,10 @@ if(SCO_BUILD_BENCHMARKS)
     target_link_libraries(sco_replay_cases PRIVATE SCO::core)
     set_target_properties(sco_replay_cases PROPERTIES CXX_EXTENSIONS OFF)
     sco_set_warnings(sco_replay_cases)
+    add_executable(sco_cache_shadow benchmarks/cache_shadow.cpp)
+    target_link_libraries(sco_cache_shadow PRIVATE SCO::core)
+    set_target_properties(sco_cache_shadow PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_cache_shadow)
     if(BUILD_TESTING)
         foreach(case IN ITEMS pin dependency stale tamper unsupported)
             add_test(NAME sco.replay.${case} COMMAND sco_replay_cases selftest ${case})
@@ -168,6 +172,8 @@ if(SCO_BUILD_BENCHMARKS)
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_replay.py --exe $<TARGET_FILE:sco_replay_cases>)
         add_test(NAME sco.comparative.protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_comparative.py --exe $<TARGET_FILE:sco_replay_cases>)
+        add_test(NAME sco.sequential.protocol COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_sequential.py --exe $<TARGET_FILE:sco_replay_cases> --shadow-exe $<TARGET_FILE:sco_cache_shadow>)
         add_test(NAME sco.benchmark.cache_protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_cache.py --exe $<TARGET_FILE:sco_benchmark_cases>)
     endif()

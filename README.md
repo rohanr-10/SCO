@@ -136,3 +136,9 @@ six-episode, 18-checkpoint teacher-forced cold F/O smoke harness using the real
 C++ compiler and forwarding gate. This is not a held-out corpus or production
 adapter. See [development replay](docs/phase8-replay-development.md) for the
 registration contract, measured overhead and remaining research gates.
+
+### Phase 8.4.4a — sequential cache diagnostic
+
+The opt-in `sco_cache_shadow` and `benchmarks/run_sequential.py` measure warm
+F/O replay and conditional cache-work estimates. They do not authorize live
+cache-aware forwarding. See [sequential cache diagnostic](docs/phase8-sequential-cache.md).
