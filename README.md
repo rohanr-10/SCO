@@ -158,3 +158,12 @@ recaptures and verifies historical token arrays, and compares restricted and
 expanded trajectory oracles. It never calls completion or authorizes live
 forwarding. Supply the explicit historical `--template-date "DD Mon YYYY"`
 when recapturing tokens. See [prefix feasibility](docs/phase8-prefix-feasibility.md).
+
+## Phase 8.4.4d D4a: experimental ingestion projection (0.9.0)
+
+`<sco/projection.hpp>` exposes a pure, disabled-by-default structural planner
+for host-authorized immutable application snapshots. It preserves existing
+committed dispositions and proposes only incoming exact-repeat suppression
+with direct retained witnesses. It neither changes the existing compiler nor
+authorizes live inference. Read the [D4a contract](docs/phase8-ingestion-planner.md)
+for the restricted input, limits and remaining lifecycle/adapter gates.

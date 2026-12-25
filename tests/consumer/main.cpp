@@ -1,4 +1,5 @@
 #include <sco/compiler.hpp>
+#include <sco/projection.hpp>
 #include <sco/cache_policy.hpp>
 #include <sco/verification.hpp>
 #include <sco/extraction.hpp>
@@ -53,6 +54,12 @@ int main() {
     const std::array events{sco::PreferenceElicitation{1,2,sco::PreferenceField::database}};
     const auto confirmed = sco::extract_elicited_preferences(elicited,elicited.revision(),events);
     if (!confirmed.ok() || confirmed.candidates.size()!=1 || confirmed.candidates[0].value_end!=6 || !elicited.records().empty()) return 1;
+    const std::array fields{sco::ProjectionFieldView{1,"l",sco::Role::user,
+        sco::ProjectionFieldKind::immutable_snapshot,"state","data",{"o","d","s","schema","obj","1"},"auth",true,true},
+        sco::ProjectionFieldView{2,"l",sco::Role::user,
+        sco::ProjectionFieldKind::immutable_snapshot,"state","data",{"o","d","s","schema","obj","1"},"auth",true,true}};
+    const auto projection=sco::plan_ingestion_projection({"l",fields,{},true});
+    if (!projection.ok() || projection.new_omissions!=1 || projection.dispositions[1].witness_source!=1) return 1;
     const std::array proposed{extracted.candidates[0].record};
     return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }
