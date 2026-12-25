@@ -223,10 +223,27 @@ def preflight(server,model):
     settings=props.get('default_generation_settings')
     path=props.get('model_path')
     require(type(props.get('total_slots')) is int and props['total_slots']==1 and
-            isinstance(settings,dict) and type(settings.get('n_ctx')) is int and settings['n_ctx']==8192 and
-            settings.get('speculative') is False,'expected single 8192-context non-speculative server')
+            isinstance(settings,dict) and type(settings.get('n_ctx')) is int and settings['n_ctx']==8192,
+            'expected single 8192-context server')
+    params=settings.get('params')
+    require(isinstance(params,dict) and params.get('speculative.types')=='none' and
+            ('speculative' not in settings or settings['speculative'] is False),
+            'missing or incompatible non-speculative generation settings')
     require(isinstance(path,str) and path and Path(path).resolve()==model,'server model path mismatch')
-    return dict(total_slots=1,n_ctx=8192,speculative=False,model_path=path)
+    build=props.get('build_info')
+    require(isinstance(build,str) and re.fullmatch(r'b[0-9]+-571d0d540',build) is not None,
+            'server reported build mismatch')
+    require(props.get('endpoint_slots') is True and props.get('is_sleeping') is False,
+            'server slots unavailable or server not awake')
+    slots=server.call('/slots')
+    require(isinstance(slots,list) and len(slots)==1 and isinstance(slots[0],dict),'expected one slot response')
+    slot=slots[0]
+    require(type(slot.get('id')) is int and slot['id']==0 and type(slot.get('n_ctx')) is int and slot['n_ctx']==8192 and
+            slot.get('speculative') is False and slot.get('is_processing') is False,
+            'expected idle non-speculative slot 0 with context 8192')
+    return dict(total_slots=1,n_ctx=8192,speculative=False,model_path=path,build_info=build,
+                speculative_types=params['speculative.types'],slot_id=0,slot_idle_at_preflight=True,
+                actual_cache_authority=False)
 
 
 def main():
@@ -256,8 +273,13 @@ def main():
         raw=f.read(MAX_RESPONSE+1)
     require(len(raw)<=MAX_RESPONSE and replay.canonical(json.loads(raw))==replay.canonical(manifest),'registered manifest mismatch')
     server=Server(args.port,args.timeout)
-    observed_server=preflight(server,model)
-    report=campaign(server,exe,shadow_exe,manifest,model,progress=True)
+    observed_server=None
+    try:
+        observed_server=preflight(server,model)
+    except (RuntimeError,OSError,ValueError) as exc:
+        report=summarize([], [dict(stage='preflight',type=type(exc).__name__,message=str(exc))],manifest)
+    else:
+        report=campaign(server,exe,shadow_exe,manifest,model,progress=True)
     report.update(schema='sco-sequential-development-results-v1',manifest_sha256=replay.digest(manifest),
                   utc=datetime.now(timezone.utc).isoformat(),platform=platform.platform(),scope=manifest['scope'],
                   observed_server=observed_server)

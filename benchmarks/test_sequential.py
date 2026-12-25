@@ -1,16 +1,17 @@
 """Offline protocol tests; simulated completions are not model-quality evidence."""
 import argparse
 import itertools
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import run_sequential as seq
 import run_replay as replay
-from run_llama import ContractError
+from run_llama import ContractError, Server
 from test_replay import FakeServer
 
 
@@ -118,18 +119,100 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ContractError):
             seq.complete(WarmServer(),[1,2],'SQLite',8401,Path('other').resolve(),False)
 
+    @staticmethod
+    def observed_contract(model):
+        # Relevant fields from the real pinned server response (2026-12-25).
+        # Local model path is substituted; PowerShell's array wrapper is not wire JSON.
+        props=dict(total_slots=1,default_generation_settings=dict(n_ctx=8192,params={'speculative.types':'none'}),
+                   model_path=str(model),build_info='b10068-571d0d540',endpoint_slots=True,is_sleeping=False)
+        slots=[dict(id=0,n_ctx=8192,speculative=False,is_processing=False)]
+        return props,slots
+
     def test_preflight(self):
-        from unittest.mock import Mock
         model=Path('model').resolve()
-        props=dict(total_slots=1,default_generation_settings=dict(n_ctx=8192,speculative=False),model_path=str(model))
+        props,slots=self.observed_contract(model)
         server=Mock()
-        server.call.side_effect=[{'status':'ok'},props]
-        self.assertEqual(seq.preflight(server,model)['total_slots'],1)
-        for bad in (dict(props,total_slots=2),dict(props,model_path='different'),
-                    dict(props,default_generation_settings=dict(n_ctx=8192,speculative=True)),
-                    dict(props,default_generation_settings=dict(n_ctx=4096,speculative=False))):
-            server.call.side_effect=[{'status':'ok'},bad]
-            with self.assertRaises(ContractError): seq.preflight(server,model)
+        server.call.side_effect=[{'status':'ok'},props,slots]
+        result=seq.preflight(server,model)
+        self.assertEqual(result['total_slots'],1)
+        self.assertFalse(result['actual_cache_authority'])
+        self.assertTrue(result['slot_idle_at_preflight'])
+        self.assertEqual([c.args for c in server.call.call_args_list],[('/health',),('/props',),('/slots',)])
+        for bad in (dict(props,total_slots=2),dict(props,total_slots=True),dict(props,model_path='different'),
+                    dict(props,build_info='b10068-123456789'),dict(props,build_info=None),
+                    dict(props,endpoint_slots=False),dict(props,is_sleeping=True),
+                    dict(props,default_generation_settings=dict(n_ctx=8192,speculative=False)),
+                    dict(props,default_generation_settings=dict(n_ctx=8192,params={})),
+                    dict(props,default_generation_settings=dict(n_ctx=8192,params={'speculative.types':False})),
+                    dict(props,default_generation_settings=dict(n_ctx=8192,params={'speculative.types':'draft'})),
+                    dict(props,default_generation_settings=dict(n_ctx=8192,params={'speculative.types':'none'},speculative=True)),
+                    dict(props,default_generation_settings=dict(n_ctx=4096,params={'speculative.types':'none'}))):
+            with self.subTest(bad=bad):
+                server=Mock()
+                server.call.side_effect=[{'status':'ok'},bad,slots]
+                with self.assertRaises(ContractError): seq.preflight(server,model)
+                self.assertEqual(server.call.call_count,2)
+
+    def test_slot_rejections(self):
+        model=Path('model').resolve()
+        props,slots=self.observed_contract(model)
+        for bad in ({'value':slots,'Count':1},[],slots+slots,[None],[{}],
+                    [dict(slots[0],id=False)],[dict(slots[0],id=1)],
+                    [dict(slots[0],n_ctx=4096)],[dict(slots[0],speculative=True)],
+                    [dict(slots[0],speculative=0)],[dict(slots[0],is_processing=True)],
+                    [dict(slots[0],is_processing=None)]):
+            with self.subTest(bad=bad):
+                server=Mock()
+                server.call.side_effect=[{'status':'ok'},props,bad]
+                with self.assertRaises(ContractError): seq.preflight(server,model)
+
+    def test_wire_contract(self):
+        model=Path('model').resolve()
+        props,slots=self.observed_contract(model)
+        # Exercise the actual JSON/HTTP transport, not just preflight with a fake Server.
+        with patch('run_llama.http.client.HTTPConnection') as connection:
+            conn=connection.return_value
+            responses=[]
+            for value in ({'status':'ok'},props,slots):
+                response=Mock(status=200)
+                response.read.return_value=json.dumps(value).encode('utf-8')
+                responses.append(response)
+            conn.getresponse.side_effect=responses
+            result=seq.preflight(Server(8087,5),model)
+            self.assertEqual(result['speculative_types'],'none')
+            self.assertEqual(conn.close.call_count,3)
+            self.assertEqual([c.args[:2] for c in conn.request.call_args_list],
+                             [('GET','/health'),('GET','/props'),('GET','/slots')])
+            self.assertEqual(connection.call_args.args,('127.0.0.1',8087))
+        for path,payload,value in (('/props',None,slots),('/completion',{},slots),
+                                   ('/slots',None,{'value':slots,'Count':1}),('/slots',{},slots)):
+            with self.subTest(path=path,payload=payload),patch('run_llama.http.client.HTTPConnection') as connection:
+                response=connection.return_value.getresponse.return_value
+                response.status=200
+                response.read.return_value=json.dumps(value).encode('utf-8')
+                with self.assertRaises(ContractError): Server(8087,5).call(path,payload)
+                connection.return_value.close.assert_called_once()
+
+    def test_preflight_failure_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            model,engine,manifest,output=(root/n for n in ('model','engine','manifest','result'))
+            model.write_bytes(b'model');engine.write_bytes(b'engine')
+            argv=['run_sequential','--exe',str(EXE),'--shadow-exe',str(SHADOW),'--model-file',str(model),'--engine-bin',str(engine),
+                  '--manifest',str(manifest),'--source-tree','a'*40,'--engine-revision','571d0d540df04f25298d0e159e520d9fc62ed121','--server-config','fake']
+            with patch.object(sys,'argv',argv+['--register-only']),patch.object(seq,'Server') as server:
+                self.assertEqual(seq.main(),0)
+                server.assert_not_called()
+            with patch.object(sys,'argv',argv+['--output',str(output)]),patch.object(seq,'Server') as server,patch.object(seq,'campaign') as campaign:
+                server.return_value.call.side_effect=[{'status':'ok'},{}]
+                self.assertEqual(seq.main(),1)
+                campaign.assert_not_called()
+            result=json.loads(output.read_bytes())
+            self.assertEqual(result['completed_requests'],0)
+            self.assertEqual(result['planned_requests'],148)
+            self.assertFalse(result['complete'] or result['quality_gate_pass'] or result['cache_observation_gate_pass'])
+            self.assertEqual(result['errors'][0]['stage'],'preflight')
+            self.assertIsNone(result['observed_server'])
 
     def test_registration_mismatch_before_network(self):
         with tempfile.TemporaryDirectory() as d:

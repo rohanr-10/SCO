@@ -56,7 +56,11 @@ class Server:
             require(len(data) <= MAX_RESPONSE, 'HTTP response exceeds budget')
             require(res.status == 200, f'{path}: HTTP {res.status}: {data[:300]!r}')
             obj = json.loads(data)
-            require(isinstance(obj, dict) and 'error' not in obj, f'{path}: invalid response')
+            # Only the read-only slots endpoint has a top-level array response.
+            if path == '/slots' and payload is None:
+                require(isinstance(obj, list), f'{path}: invalid response')
+            else:
+                require(isinstance(obj, dict) and 'error' not in obj, f'{path}: invalid response')
             return obj
         finally:
             conn.close()

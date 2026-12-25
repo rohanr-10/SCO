@@ -103,3 +103,24 @@ F/O observations, then a source-backed, reserved-slot adapter with exact cache
 identity and an atomic dispatch contract before any live C decisions. No
 independent held-out dataset, automatic extraction, or llama.cpp integration
 is provided by this increment.
+
+## v0.8.7 pinned-server preflight correction
+
+The first real v0.8.6 campaign stopped before inference. The actual Windows
+server (reported build `b10068-571d0d540`) returns
+`default_generation_settings.params["speculative.types"] == "none"`, not the
+legacy `default_generation_settings.speculative` Boolean in the documentation
+example. The live `/slots` response is a JSON array containing slot 0 with
+`n_ctx=8192`, `speculative=false` and `is_processing=false`. PowerShell's
+`ConvertTo-Json` representation of the collection is not the wire contract.
+The corrected preflight checks both endpoints, the reported pinned build,
+model path, awake state, slot count and idle non-speculative slot identity.
+Missing or incompatible evidence fails closed. The HTTP transport accepts an
+array only for GET `/slots`; other existing response contracts are unchanged.
+These are observations, not a lock, exact cache snapshot or binary attestation.
+Preflight contract/transport failures now produce a zero-request failure report
+with the registered manifest identity, without starting the campaign. Offline
+regressions cover the observed schema, incompatible types, busy slots, wire
+response shapes and no-dispatch failure reporting. Fresh registration is
+required because runner, transport and package version identities change.
+No scoring, fixture, cache-work formula or live dispatch rule is changed.
