@@ -182,3 +182,11 @@ send requests or proof of actual model visibility/cache authority. See
 current host-asserted witness edges and conditional token-work/prefix safety.
 It is read-only and does not authorize live dispatch. See
 [the D5a contract](docs/phase8-projection-gate.md) for the trust boundary.
+
+### Experimental D5b shadow adapter
+
+The opt-in `sco_projection_adapter` fixture executable and
+`benchmarks/run_projection_adapter.py` compare exact Llama-3.1 template
+output and actual token arrays against the native projection evidence gate.
+This is a restricted, authored two-checkpoint experiment, never a live
+inference adapter. See [D5b](docs/phase8-projection-adapter.md).

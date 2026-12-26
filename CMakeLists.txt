@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.9.2 LANGUAGES CXX)
+project(SCO VERSION 0.9.3 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -164,6 +164,10 @@ if(SCO_BUILD_FUZZER)
 endif()
 
 if(SCO_BUILD_BENCHMARKS)
+    add_executable(sco_projection_adapter benchmarks/projection_adapter.cpp)
+    target_link_libraries(sco_projection_adapter PRIVATE SCO::core)
+    set_target_properties(sco_projection_adapter PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_projection_adapter)
     add_executable(sco_benchmark_cases benchmarks/cases.cpp)
     target_link_libraries(sco_benchmark_cases PRIVATE SCO::core)
     set_target_properties(sco_benchmark_cases PROPERTIES CXX_EXTENSIONS OFF)
@@ -201,6 +205,8 @@ if(SCO_BUILD_BENCHMARKS)
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_prefix.py --exe $<TARGET_FILE:sco_replay_cases>)
         add_test(NAME sco.projection_session.reference COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/research/test_native_projection_lifecycle.py --exe $<TARGET_FILE:sco_projection_session_tests>)
+        add_test(NAME sco.projection_adapter.protocol COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_projection_adapter.py --exe $<TARGET_FILE:sco_projection_adapter>)
         add_test(NAME sco.benchmark.cache_protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_cache.py --exe $<TARGET_FILE:sco_benchmark_cases>)
     endif()
