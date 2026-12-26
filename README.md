@@ -205,3 +205,7 @@ against its original native executable, evaluates exact conditional shared
 suffix work bounds and simulates full-source restoration using the new
 native trajectory probe. See [the scope and limitations](docs/phase8-projection-restoration.md).
 No generation, live cache authority or production integration.
+
+D6b measured development diagnostic (opt-in): see
+[projection inference protocol](docs/phase8-projection-inference.md). Uses
+frozen historical token trajectories; no live optimization authority.
