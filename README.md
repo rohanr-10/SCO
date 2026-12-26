@@ -197,3 +197,11 @@ inference adapter. See [D5b](docs/phase8-projection-adapter.md).
 host-authorized ingestion deduplication, and the native gated projection
 across six authored four-checkpoint episodes. No generation or cache
 attestation. See [D6a](docs/phase8-projection-trajectory.md).
+
+### D6b-a offline restoration audit
+
+`benchmarks/run_projection_restoration.py` replays a registered D6a result
+against its original native executable, evaluates exact conditional shared
+suffix work bounds and simulates full-source restoration using the new
+native trajectory probe. See [the scope and limitations](docs/phase8-projection-restoration.md).
+No generation, live cache authority or production integration.

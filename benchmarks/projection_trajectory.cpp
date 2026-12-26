@@ -62,7 +62,7 @@ bool read_tokens(std::array<std::vector<std::int32_t>,3> & seq) {
 int main(int argc,char **argv) {
     if(argc!=5) return 2;
     const std::string_view mode=argv[1],name=argv[2],binding=argv[3],path=argv[4];
-    if((mode!="emit"&&mode!="assess")||binding.size()!=64||binding.find_first_not_of("0123456789abcdef")!=std::string_view::npos||
+    if((mode!="emit"&&mode!="assess"&&mode!="restore")||binding.size()!=64||binding.find_first_not_of("0123456789abcdef")!=std::string_view::npos||
        path.empty()||path.size()>4||path.front()!='x'||path.substr(1).find_first_not_of("rp")!=std::string_view::npos) return 2;
     if(name!="repeat"&&name!="mixed"&&name!="versions"&&name!="unique"&&name!="long"&&name!="protected") return 2;
     std::string long_text(snapshot_text);
@@ -89,6 +89,36 @@ int main(int argc,char **argv) {
     for(std::size_t i=0;i<committed.size();++i) if(committed[i].witness_source==0) prior.push_back(full[i]);
     const auto original=session.prepare(binding),candidate=session.prepare(binding,ProjectionMode::project_new);
     if(!original.ok()||!candidate.ok()) return 3;
+    if(mode=="restore") {
+        const auto omitted=committed.size()-prior.size();
+        session.invalidate();
+        const auto blocked=session.state();
+        if(blocked.phase!=ProjectionPhase::blocked||session.prepare(binding).ok()||
+           session.reserve_local(candidate.plan).ok()) return 3;
+        const LocalProjectionRebuild proof{life,blocked.h,blocked.f,blocked.v,blocked.attempt,
+            binding,"simulated full restoration",true,true};
+        auto wrong=proof; wrong.full_confirmed=false;
+        if(session.recover_local(wrong).ok()||session.state()!=blocked||!session.recover_local(proof).ok()) return 3;
+        const auto recovered=session.state();
+        if(recovered.phase!=ProjectionPhase::ready||recovered.projection_enabled||recovered.h!=recovered.f||
+           recovered.committed_count!=full.size()||session.reserve_local(candidate.plan).ok()||
+           session.recover_local(proof).ok()) return 3;
+        const auto restored=session.committed();
+        for(std::size_t i=0;i<full.size();++i) {
+            const auto f=session.source_at(i);
+            if(!f||f->source_id!=full[i].source_id||f->payload!=full[i].payload||
+               restored[i].source_id!=full[i].source_id||restored[i].witness_source!=0) return 3;
+        }
+        const auto next=protected_field(static_cast<std::uint64_t>(full.size())+1,Role::user,"Future request");
+        if(!session.admit(std::span(&next,1)).ok()||session.prepare(binding,ProjectionMode::project_new).ok()) return 3;
+        const auto retain=session.prepare(binding);
+        if(!retain.ok()||retain.plan.dispositions.size()!=full.size()+1) return 3;
+        for(const auto & d:retain.plan.dispositions) if(d.witness_source!=0) return 3;
+        std::cout << "{\"restored\":"; messages(full);
+        std::cout << ",\"restored_prior_omissions\":" << omitted
+                  << ",\"projection_enabled\":false,\"future_retain_all\":true}\n";
+        return std::cout?0:1;
+    }
     std::vector<ProjectionFieldView> retained,base;
     std::vector<ProjectionActiveWitness> active;
     for(std::size_t i=0;i<full.size();++i) {
