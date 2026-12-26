@@ -190,3 +190,10 @@ The opt-in `sco_projection_adapter` fixture executable and
 output and actual token arrays against the native projection evidence gate.
 This is a restricted, authored two-checkpoint experiment, never a live
 inference adapter. See [D5b](docs/phase8-projection-adapter.md).
+
+### Experimental D6a multi-turn shadow evaluation
+
+`benchmarks/run_projection_trajectory.py` compares full history, simple
+host-authorized ingestion deduplication, and the native gated projection
+across six authored four-checkpoint episodes. No generation or cache
+attestation. See [D6a](docs/phase8-projection-trajectory.md).
