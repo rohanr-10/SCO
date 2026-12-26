@@ -1,3 +1,4 @@
+#include "sco/projection_gate.hpp"
 #include <sco/compiler.hpp>
 #include <sco/projection.hpp>
 #include <sco/projection_session.hpp>
@@ -67,6 +68,7 @@ int main() {
     if (!local.ok() || local.plan.dispositions.size()!=2 || !session.reserve_local(local.plan).ok() ||
         !session.begin_local(local.plan).ok() || !session.finish_local(local.plan,sco::ProjectionOutcome::accepted,"test").ok() ||
         session.state().f!=1) return 1;
+    if (sco::assess_projection_evidence(session,local.plan,{}).conditional_candidate()) return 1;
     const std::array proposed{extracted.candidates[0].record};
     return preferences.annotate(proposed).ok() && preferences.record_text(proposed[0].record_id)==raw[0].text ? 0 : 1;
 }

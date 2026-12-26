@@ -175,3 +175,10 @@ prepare/reserve/receipt/rebuild transitions (0.9.1). Projection is disabled
 by default. The API is a local research state machine, not permission to
 send requests or proof of actual model visibility/cache authority. See
 [`docs/phase8-projection-session.md`](docs/phase8-projection-session.md).
+
+### Experimental D5a projection evidence gate
+
+`include/sco/projection_gate.hpp` checks exact typed adapter input manifests,
+current host-asserted witness edges and conditional token-work/prefix safety.
+It is read-only and does not authorize live dispatch. See
+[the D5a contract](docs/phase8-projection-gate.md) for the trust boundary.
