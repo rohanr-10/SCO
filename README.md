@@ -1,10 +1,48 @@
 # SCO — Semantic Context Optimizer
 
-Independent C++20 context preparation library. The Phase 1 foundation
-provides the real typed entry point `sco::prepare_context`, validation,
-resource guards, lossless plain-text passthrough, and an installable CMake
-target. Optimization is intentionally not enabled yet. See
-[Phase 1 contract](docs/phase1-contract.md) before using the API.
+**v0.9.8 | Experimental C++20 research library | Not production-qualified**
+
+SCO prepares context for language-model applications before template rendering
+and tokenization. It preserves source history, constructs evidence-constrained
+omission candidates and provides conditional cache-work verification. The host
+must supply trusted semantic declarations, authorization and engine evidence;
+SCO does not autonomously establish semantic equivalence.
+
+The library has no runtime model or network dependency. Optional Python
+benchmark tools communicate with a separate local llama.cpp server. SCO is not
+integrated into llama.cpp and does not modify its tokenizer or KV cache.
+
+## Research outcome
+
+On nine authored six-checkpoint episodes with a pinned Llama 3.1 8B model,
+SCO reduced submitted prompt tokens by **21.04%** and measured processed tokens
+by **28.31%** against full context. Authorized exact deduplication produced
+identical inference trajectories. SCO rejected 22 constructed cache-regression
+counterexamples, but no live cache authority was established. Strict answer
+scores were 47/54 (full) and 46/54 (SCO); the additional error was a correct
+value expressed in the wrong format. No general quality or speed guarantee.
+
+**Decision:** close the restricted development research track. No-go for
+claims of distinct optimizer superiority and for production integration.
+Independent qualification was not performed. See the [research findings](docs/research-closure-v0.9.8.md),
+[reproduction guide](docs/reproduce-v0.9.8.md) and [release notes](RELEASE_NOTES.md).
+
+## Architecture and trust boundaries
+
+```text
+Host-owned original request and source history
+  -> bounded validation and source-anchored evidence
+  -> host-authorized candidate construction
+  -> independent candidate verification / fallback
+  -> host-controlled rendering, tokenization and inference
+```
+
+Two experimental paths are available: the historical whole-message compiler
+and the incoming immutable-snapshot projection planner/session. Their omission
+contracts differ; they are not a combined semantic optimizer. Keep the
+untouched original request. On unsupported input, absent authority, invalid
+evidence or rejection, do not send a rejected/partial output. The host must
+choose the original request or fail safely under its own resource policy.
 
 ## Windows build (PowerShell, Visual Studio 2022 Build Tools)
 
@@ -23,16 +61,23 @@ cmake --build build-mingw
 ctest --test-dir build-mingw --output-on-failure
 ```
 
-Do not reuse build directories across toolchains. No network dependencies.
+Do not reuse build directories across toolchains. No runtime network dependencies.
 The project currently builds a static library, not an executable service.
 An installed downstream project can use `find_package(SCO CONFIG REQUIRED)`
 and `target_link_libraries(your_target PRIVATE SCO::core)` with the install
 prefix in `CMAKE_PREFIX_PATH`. Use a matching compiler/ABI/configuration.
 
-Licensing for public distribution must be confirmed by the project owner;
-no upstream submission or publication is made by this package.
+Licensing for public distribution must be confirmed by the project owner.
+No LICENSE has been selected or added; this is an internal release candidate,
+not an authorized public distribution. No upstream submission or publication
+is made by this package.
 
-## Phase 2: bounded in-memory history
+## Development history (historical milestones)
+
+The sections below describe capabilities at the time they were introduced.
+They are not claims of current production qualification.
+
+### Phase 2: bounded in-memory history
 
 Version 0.2.0 adds `<sco/history.hpp>` to the existing `SCO::core` target.
 `History` accumulates validated plain-text source messages and explicitly
