@@ -209,3 +209,7 @@ No generation, live cache authority or production integration.
 D6b measured development diagnostic (opt-in): see
 [projection inference protocol](docs/phase8-projection-inference.md). Uses
 frozen historical token trajectories; no live optimization authority.
+
+D6b-b1 expanded development shadow workload (opt-in): nine six-checkpoint
+scenarios, independent structural reference and full/dedup/gated comparison.
+See [expanded protocol](docs/phase8-projection-expanded.md). No live dispatch.

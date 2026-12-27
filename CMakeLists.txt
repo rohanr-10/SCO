@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SCO VERSION 0.9.6 LANGUAGES CXX)
+project(SCO VERSION 0.9.7 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -164,6 +164,10 @@ if(SCO_BUILD_FUZZER)
 endif()
 
 if(SCO_BUILD_BENCHMARKS)
+    add_executable(sco_projection_expanded benchmarks/projection_expanded.cpp)
+    target_link_libraries(sco_projection_expanded PRIVATE SCO::core)
+    set_target_properties(sco_projection_expanded PROPERTIES CXX_EXTENSIONS OFF)
+    sco_set_warnings(sco_projection_expanded)
     add_executable(sco_projection_trajectory benchmarks/projection_trajectory.cpp)
     target_link_libraries(sco_projection_trajectory PRIVATE SCO::core)
     set_target_properties(sco_projection_trajectory PROPERTIES CXX_EXTENSIONS OFF)
@@ -209,6 +213,8 @@ if(SCO_BUILD_BENCHMARKS)
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_prefix.py --exe $<TARGET_FILE:sco_replay_cases>)
         add_test(NAME sco.projection_session.reference COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/research/test_native_projection_lifecycle.py --exe $<TARGET_FILE:sco_projection_session_tests>)
+        add_test(NAME sco.projection_expanded.protocol COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_projection_expanded.py --exe $<TARGET_FILE:sco_projection_expanded>)
         add_test(NAME sco.projection_inference.protocol COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/test_projection_inference.py --exe $<TARGET_FILE:sco_projection_trajectory>)
         add_test(NAME sco.projection_restoration.protocol COMMAND ${Python3_EXECUTABLE} -B
