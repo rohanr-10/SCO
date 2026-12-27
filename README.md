@@ -213,3 +213,9 @@ frozen historical token trajectories; no live optimization authority.
 D6b-b1 expanded development shadow workload (opt-in): nine six-checkpoint
 scenarios, independent structural reference and full/dedup/gated comparison.
 See [expanded protocol](docs/phase8-projection-expanded.md). No live dispatch.
+
+D6b-b2 bounded final development comparison (opt-in): historical replay,
+conditional cache-cost counterexamples, independently timed preparation and
+measured generation on the registered expanded workload. See
+[final comparative protocol](docs/phase8-projection-final.md). No live
+forwarding, general semantic guarantee or claimed superiority over dedup.
