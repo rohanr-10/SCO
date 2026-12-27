@@ -214,7 +214,13 @@ guarantee is implied. See the [research closure](docs/research-closure-v0.9.8.md
 
 ## Licensing and distribution
 
-No license has been selected or granted yet. This repository is an internal
-release candidate pending owner licensing and publication approval. Do not
-assume permission to redistribute or integrate it. No upstream submission or
-maintainer approval is implied.
+SCO is open-source software released under the [MIT License](LICENSE).
+
+Developers are welcome to use, modify, distribute, and integrate
+SCO into their own projects in accordance with the license terms.
+
+Research collaborations, technical feedback, and independent
+evaluations are welcome.
+
+SCO is independently developed and is not officially affiliated
+with or endorsed by llama.cpp or its maintainers.
