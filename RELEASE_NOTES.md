@@ -1,6 +1,6 @@
 # SCO v0.9.8 — experimental release candidate
 
-Status: internal release preparation; licensing and publication approval pending.
+Status: publicly released under the MIT License as v0.9.8, an initial research pre-release.
 Version remains 0.9.8; this documentation update does not change executable
 behavior or modify the measured source identity recorded in research artifacts.
 
