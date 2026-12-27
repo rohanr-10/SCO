@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="title desc">
+<title id="title">Answer preservation</title>
+<desc id="desc">Strict: 47 full, 46 dedup, 46 SCO. Period tolerant: 54 full, 53 dedup, 53 SCO. Each arm represents 54 answers.</desc>
+<rect x="1" y="1" width="958" height="468" rx="16" fill="#f8fafc" stroke="#dce4ed"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="36" y="44" font-size="27" fill="#18273c" font-weight="700" text-anchor="start">Answer preservation</text>
+<text x="36" y="73" font-size="16" fill="#526478" font-weight="400" text-anchor="start">Original registered scores · correct answers out of 54</text>
+<rect x="36" y="93" width="14.000" height="14" rx="3" fill="#64748b"/>
+<text x="58" y="106" font-size="16" fill="#526478" font-weight="600" text-anchor="start">Full context</text>
+<rect x="238" y="93" width="14.000" height="14" rx="3" fill="#2563eb"/>
+<text x="260" y="106" font-size="16" fill="#526478" font-weight="600" text-anchor="start">Authorized dedup</text>
+<rect x="515" y="93" width="14.000" height="14" rx="3" fill="#0f766e"/>
+<text x="537" y="106" font-size="16" fill="#526478" font-weight="600" text-anchor="start">SCO gated</text>
+<text x="36" y="148" font-size="18" fill="#18273c" font-weight="700" text-anchor="start">Strict correctness</text>
+<line x1="228.000" y1="160" x2="228.000" y2="247" stroke="#dce4ed"/>
+<text x="228.000" y="265" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">0</text>
+<line x1="389.250" y1="160" x2="389.250" y2="247" stroke="#dce4ed"/>
+<text x="389.250" y="265" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">15</text>
+<line x1="550.500" y1="160" x2="550.500" y2="247" stroke="#dce4ed"/>
+<text x="550.500" y="265" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">30</text>
+<line x1="711.750" y1="160" x2="711.750" y2="247" stroke="#dce4ed"/>
+<text x="711.750" y="265" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">45</text>
+<line x1="873.000" y1="160" x2="873.000" y2="247" stroke="#dce4ed"/>
+<text x="873.000" y="265" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">60</text>
+<text x="36" y="181" font-size="15" fill="#526478" font-weight="600" text-anchor="start">Full</text>
+<rect x="228" y="163" width="505.250" height="20" rx="4" fill="#64748b"/>
+<text x="742.25" y="179" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">47</text>
+<text x="36" y="209" font-size="15" fill="#526478" font-weight="600" text-anchor="start">Dedup</text>
+<rect x="228" y="191" width="494.500" height="20" rx="4" fill="#2563eb"/>
+<text x="731.5" y="207" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">46</text>
+<text x="36" y="237" font-size="15" fill="#526478" font-weight="600" text-anchor="start">SCO</text>
+<rect x="228" y="219" width="494.500" height="20" rx="4" fill="#0f766e"/>
+<text x="731.5" y="235" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">46</text>
+<text x="36" y="290" font-size="18" fill="#18273c" font-weight="700" text-anchor="start">Period-tolerant correctness</text>
+<line x1="228.000" y1="302" x2="228.000" y2="389" stroke="#dce4ed"/>
+<text x="228.000" y="407" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">0</text>
+<line x1="389.250" y1="302" x2="389.250" y2="389" stroke="#dce4ed"/>
+<text x="389.250" y="407" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">15</text>
+<line x1="550.500" y1="302" x2="550.500" y2="389" stroke="#dce4ed"/>
+<text x="550.500" y="407" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">30</text>
+<line x1="711.750" y1="302" x2="711.750" y2="389" stroke="#dce4ed"/>
+<text x="711.750" y="407" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">45</text>
+<line x1="873.000" y1="302" x2="873.000" y2="389" stroke="#dce4ed"/>
+<text x="873.000" y="407" font-size="13" fill="#526478" font-weight="400" text-anchor="middle">60</text>
+<text x="36" y="323" font-size="15" fill="#526478" font-weight="600" text-anchor="start">Full</text>
+<rect x="228" y="305" width="580.500" height="20" rx="4" fill="#64748b"/>
+<text x="817.5" y="321" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">54</text>
+<text x="36" y="351" font-size="15" fill="#526478" font-weight="600" text-anchor="start">Dedup</text>
+<rect x="228" y="333" width="569.750" height="20" rx="4" fill="#2563eb"/>
+<text x="806.75" y="349" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">53</text>
+<text x="36" y="379" font-size="15" fill="#526478" font-weight="600" text-anchor="start">SCO</text>
+<rect x="228" y="361" width="569.750" height="20" rx="4" fill="#0f766e"/>
+<text x="806.75" y="377" font-size="15" fill="#18273c" font-weight="700" text-anchor="start">53</text>
+<text x="36" y="451" font-size="14" fill="#526478" font-weight="400" text-anchor="start">One additional format error vs full. Dedup and SCO share inference; no separate semantic score claimed.</text>
+</g>
+</svg>

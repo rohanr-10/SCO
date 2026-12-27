@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 374" width="960" height="374" role="img" aria-labelledby="title desc">
+<title id="title">Preparation and completion time</title>
+<desc id="desc">Stacked horizontal bars of separate preparation and completion timing sums in seconds.</desc>
+<rect x="1" y="1" width="958" height="372" rx="16" fill="#f8fafc" stroke="#dce4ed"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="36" y="44" font-size="27" fill="#18273c" font-weight="700" text-anchor="start">Preparation and completion time</text>
+<text x="36" y="74" font-size="16" fill="#526478" font-weight="400" text-anchor="start">Separate phase sums · seconds · not directly measured end-to-end latency</text>
+<rect x="36" y="93" width="14.000" height="14" rx="3" fill="#b45309"/>
+<text x="58" y="106" font-size="16" fill="#526478" font-weight="600" text-anchor="start">Preparation</text>
+<rect x="238" y="93" width="14.000" height="14" rx="3" fill="#334e68"/>
+<text x="260" y="106" font-size="16" fill="#526478" font-weight="600" text-anchor="start">Completion wall time</text>
+<line x1="228.000" x2="228.000" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="228.000" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">0</text>
+<line x1="349.154" x2="349.154" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="349.154" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">25</text>
+<line x1="470.308" x2="470.308" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="470.308" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">50</text>
+<line x1="591.462" x2="591.462" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="591.462" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">75</text>
+<line x1="712.615" x2="712.615" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="712.615" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">100</text>
+<line x1="833.769" x2="833.769" y1="130" y2="280" stroke="#dce4ed"/>
+<text x="833.769" y="302" font-size="14" fill="#526478" font-weight="400" text-anchor="middle">125</text>
+<text x="36" y="157" font-size="16" fill="#18273c" font-weight="600" text-anchor="start">Full context</text>
+<rect x="228" y="136" width="34.431" height="29" rx="2" fill="#b45309"/>
+<rect x="262.43135704615383" y="136" width="544.204" height="29" rx="2" fill="#334e68"/>
+<text x="816.6355199153846" y="157" font-size="16" fill="#18273c" font-weight="700" text-anchor="start">119.40 s</text>
+<text x="534.5334384807693" y="156" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle">112.30 s completion</text>
+<text x="36" y="207" font-size="16" fill="#18273c" font-weight="600" text-anchor="start">Authorized dedup</text>
+<rect x="228" y="186" width="32.485" height="29" rx="2" fill="#b45309"/>
+<rect x="260.48511985384613" y="186" width="407.121" height="29" rx="2" fill="#334e68"/>
+<text x="677.6060222615384" y="207" font-size="16" fill="#18273c" font-weight="700" text-anchor="start">90.71 s</text>
+<text x="464.0455710576923" y="206" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle">84.01 s completion</text>
+<text x="36" y="257" font-size="16" fill="#18273c" font-weight="600" text-anchor="start">SCO gated</text>
+<rect x="228" y="236" width="58.423" height="29" rx="2" fill="#b45309"/>
+<rect x="286.4229739153846" y="236" width="407.121" height="29" rx="2" fill="#334e68"/>
+<text x="703.5438763230769" y="257" font-size="16" fill="#18273c" font-weight="700" text-anchor="start">96.06 s</text>
+<text x="489.9834251192308" y="256" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle">84.01 s completion</text>
+<text x="36" y="332" font-size="15" fill="#526478" font-weight="400" text-anchor="start">Preparation: full 7.10 s · dedup 6.70 s · SCO 12.06 s</text>
+<text x="36" y="353" font-size="15" fill="#526478" font-weight="400" text-anchor="start">SCO phase sum: 19.54% lower than full; 5.90% higher than authorized dedup.</text>
+</g>
+</svg>

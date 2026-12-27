@@ -1,50 +1,121 @@
 # SCO — Semantic Context Optimizer
 
-**v0.9.8 | Experimental C++20 research library | Not production-qualified**
+**Deterministic, evidence-constrained context preparation for language-model pipelines.**
 
-SCO prepares context for language-model applications before template rendering
-and tokenization. It preserves source history, constructs evidence-constrained
-omission candidates and provides conditional cache-work verification. The host
-must supply trusted semantic declarations, authorization and engine evidence;
-SCO does not autonomously establish semantic equivalence.
+`C++20` · `CMake 3.20+` · `v0.9.8` · **Experimental research — not production-qualified**
 
-The library has no runtime model or network dependency. Optional Python
-benchmark tools communicate with a separate local llama.cpp server. SCO is not
-integrated into llama.cpp and does not modify its tokenizer or KV cache.
+SCO is an independent native library that explores how to reduce redundant
+context before an LLM request is rendered and tokenized, while retaining the
+original source history and checking host-authorized omission candidates.
+It runs without a model or network dependency in the native core.
 
-## Research outcome
+[Architecture](#architecture) · [Benchmarks](#development-benchmarks) ·
+[Quick start](#quick-start) · [API](#api-overview) ·
+[Research report](docs/research-closure-v0.9.8.md) · [Release notes](RELEASE_NOTES.md)
 
-On nine authored six-checkpoint episodes with a pinned Llama 3.1 8B model,
-SCO reduced submitted prompt tokens by **21.04%** and measured processed tokens
-by **28.31%** against full context. Authorized exact deduplication produced
-identical inference trajectories. SCO rejected 22 constructed cache-regression
-counterexamples, but no live cache authority was established. Strict answer
-scores were 47/54 (full) and 46/54 (SCO); the additional error was a correct
-value expressed in the wrong format. No general quality or speed guarantee.
+> **Research status:** On the registered development workload, SCO reduced
+> submitted tokens by **21.04%** and measured processed tokens by **28.31%**
+> relative to full context. Authorized exact deduplication achieved the same
+> inference paths with less preparation overhead. Distinct optimizer superiority
+> and production llama.cpp integration are not qualified.
 
-**Decision:** close the restricted development research track. No-go for
-claims of distinct optimizer superiority and for production integration.
-Independent qualification was not performed. See the [research findings](docs/research-closure-v0.9.8.md),
-[reproduction guide](docs/reproduce-v0.9.8.md) and [release notes](RELEASE_NOTES.md).
+## Architecture
 
-## Architecture and trust boundaries
+SCO sits at the application-side context preparation boundary; it does not
+modify model weights, tokenization, attention or the KV cache. The application
+owns authority, rendering, the original request and final dispatch.
 
-```text
-Host-owned original request and source history
-  -> bounded validation and source-anchored evidence
-  -> host-authorized candidate construction
-  -> independent candidate verification / fallback
-  -> host-controlled rendering, tokenization and inference
+```mermaid
+flowchart TD
+    A[Host request and original source history] --> B[Bounded validation and source evidence]
+    B --> C{Supported and authorized?}
+    C -->|Yes| D[Candidate construction]
+    D --> E[Independent verification and conditional cache checks]
+    E -->|Accepted under asserted evidence| F[Host selects candidate]
+    C -->|No| G[Retain original or fail safely]
+    E -->|Rejected or uncertain| G
+    F --> H[Host template and tokenizer]
+    G -->|Original valid| H
+    H --> I[Host-controlled inference]
 ```
 
-Two experimental paths are available: the historical whole-message compiler
-and the incoming immutable-snapshot projection planner/session. Their omission
-contracts differ; they are not a combined semantic optimizer. Keep the
-untouched original request. On unsupported input, absent authority, invalid
-evidence or rejection, do not send a rejected/partial output. The host must
-choose the original request or fail safely under its own resource policy.
+Two separate experimental paths are available: a historical whole-message
+compiler and an incoming immutable-snapshot projection planner/session.
+They use different omission contracts and have not been combined. The host
+must supply trusted semantic declarations, authorization and engine evidence;
+SCO does not establish unrestricted semantic equivalence or live cache authority.
+Rejected or partial output must never be sent as a successful request.
 
-## Windows build (PowerShell, Visual Studio 2022 Build Tools)
+### Design properties
+
+| Property | Implemented scope |
+| --- | --- |
+| Source preservation | Owned bounded history, source IDs, spans and provenance |
+| Structural evidence | Exact repetition, explicit scopes and replacement links |
+| Candidate construction | Host grants, protected sources, dependencies and witnesses |
+| Verification | Candidate replay, fail-closed checks and conditional token-work policy |
+| Projection lifecycle | Owned admission, local receipts, invalidation and abstract recovery |
+| Native packaging | Static `SCO::core` CMake target; no third-party runtime library required |
+
+## Development benchmarks
+
+**Recorded campaign:** 9 authored episodes × 6 checkpoints; 108 actual
+completion requests using a pinned Llama 3.1 8B model and single-slot CPU
+llama.cpp server. Results below are operator-reported development evidence,
+not independently replicated or held-out qualification. Full context and
+optimized paths represent 54 checkpoints each; identical dedup/gated paths
+share inference requests rather than independent measurements.
+
+### Token efficiency
+
+![Grouped horizontal bars: full, authorized dedup and SCO submitted and processed tokens.](docs/figures/token-comparison.svg)
+
+### Timing and preparation overhead
+
+![Separate-phase preparation and completion times for full context, authorized dedup and SCO.](docs/figures/timing-comparison.svg)
+
+The combined phase sum is **19.54% lower than full context** for SCO, but
+**5.90% higher than authorized deduplication**. Preparation includes diagnostic
+subprocess launches and HTTP/rendering work; it is not intrinsic C++ cost.
+The separate-phase sum is not a direct end-to-end online latency measurement.
+
+### Answer preservation
+
+![Strict and period-tolerant answer counts for the three approaches, out of 54.](docs/figures/answer-comparison.svg)
+
+The sole new strict and period-tolerant discrepancy was `SQLite` versus
+`The Atlas database is SQLite.`: the value is correct but the requested
+short-answer format was not followed. Original scores are retained; this
+retrospective review is not a general semantic accuracy metric.
+
+| Metric | Full context | Authorized dedup | SCO gated |
+| --- | ---: | ---: | ---: |
+| Submitted tokens | 10,808 | 8,534 | 8,534 |
+| Measured processed tokens | 2,815 | 2,018 | 2,018 |
+| Prefill time (s) | 103.16 | 74.52 | 74.52 |
+| Completion wall time (s) | 112.30 | 84.01 | 84.01 |
+| Separate preparation (s) | 7.10 | 6.70 | 12.06 |
+| Separate phase sum (s) | 119.40 | 90.71 | 96.06 |
+| Strict answers | 47/54 | 46/54 | 46/54 |
+| Period-tolerant answers | 54/54 | 53/54 | 53/54 |
+
+**Verification result:** 22/22 constructed cache-regression counterexamples
+were rejected by the native gate under asserted resident sequences. These
+are hypothetical cache states, not observed live cache authority. All 210
+Windows CTest cases and 7 focused protocol tests passed, and the installed
+consumer executed successfully. There were zero measured cache-bound violations.
+
+See the [complete research report](docs/research-closure-v0.9.8.md),
+[protocol](docs/phase8-projection-final.md) and
+[reproduction guide](docs/reproduce-v0.9.8.md) for identities, methodology,
+raw-artifact requirements and limitations.
+
+## Quick start
+
+Requirements: a C++20 compiler and CMake 3.20+. Python 3.11+ is needed only
+for optional benchmark tooling. Use separate build directories across ABIs.
+
+### Windows — Visual Studio 2022 Build Tools
 
 ```powershell
 cmake -S . -B build-msvc -G "Visual Studio 17 2022" -A x64
@@ -53,214 +124,97 @@ ctest --test-dir build-msvc -C Release --output-on-failure
 cmake --install build-msvc --config Release --prefix "$PWD/out/msvc"
 ```
 
-Alternatively, use a fresh build directory for MinGW/Ninja:
+### Linux — GCC or Clang with Ninja
 
-```powershell
-cmake -S . -B build-mingw -G Ninja -DCMAKE_CXX_COMPILER=C:/mingw64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release
-cmake --build build-mingw
-ctest --test-dir build-mingw --output-on-failure
+```bash
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+cmake --install build-release --prefix "$PWD/out/release"
 ```
 
-Do not reuse build directories across toolchains. No runtime network dependencies.
-The project currently builds a static library, not an executable service.
-An installed downstream project can use `find_package(SCO CONFIG REQUIRED)`
-and `target_link_libraries(your_target PRIVATE SCO::core)` with the install
-prefix in `CMAKE_PREFIX_PATH`. Use a matching compiler/ABI/configuration.
+Stop on any failed command. The native-only default build does not register
+all benchmark protocol tests. Enable `-DSCO_BUILD_BENCHMARKS=ON` for the full
+registered development suite. The optional llama.cpp experiments require a
+separate local server and compatible model; neither is distributed here.
 
-Licensing for public distribution must be confirmed by the project owner.
-No LICENSE has been selected or added; this is an internal release candidate,
-not an authorized public distribution. No upstream submission or publication
-is made by this package.
+### Use SCO in a CMake project
 
-## Development history (historical milestones)
+Set `CMAKE_PREFIX_PATH` to the installation prefix and use a matching compiler,
+ABI and configuration:
 
-The sections below describe capabilities at the time they were introduced.
-They are not claims of current production qualification.
+```cmake
+find_package(SCO 0.9.8 EXACT CONFIG REQUIRED)
+target_link_libraries(your_target PRIVATE SCO::core)
+```
 
-### Phase 2: bounded in-memory history
+A minimal, lossless plain-text validation example (not automatic optimization):
 
-Version 0.2.0 adds `<sco/history.hpp>` to the existing `SCO::core` target.
-`History` accumulates validated plain-text source messages and explicitly
-supplied, source-anchored semantic records. It preserves original text and
-roles and does not infer meaning or optimize context yet. See
-`docs/phase2-history.md` for the ownership, limits and failure contracts.
+```cpp
+#include <sco/context.hpp>
+#include <array>
 
-## Phase 3: exact repetition evidence
+int main() {
+    const std::array messages{
+        sco::MessageView{1, sco::Role::user, "Keep this context.",
+                         sco::MessageKind::plain_text}
+    };
+    const auto result = sco::prepare_context(messages);
+    if (!result.ok()) return 1;
+    return result.messages.size() == 1 &&
+           result.messages[0].text == messages[0].text ? 0 : 1;
+}
+```
 
-Version 0.3.0 adds `<sco/redundancy.hpp>` and `detect_repetition`. It groups
-source-anchored records with identical bytes, roles and known record kinds
-across distinct source messages. It never removes context or asserts semantic
-interchangeability. See `docs/phase3-repetition.md` for the bounds and contract.
+See the [installed consumer fixture](tests/consumer/main.cpp) and
+[build and reproduce guide](docs/reproduce-v0.9.8.md). Mock assessments in
+fixtures are test-only, not valid live authorization.
 
-## Phase 4: explicit scope and update resolution
+## API overview
 
-Version 0.4.0 adds `<sco/resolution.hpp>` and `resolve_slots`. Caller-declared
-slots and explicit replacement links yield active record IDs, unresolved
-multiple-value evidence and provenance edges. No natural-language inference,
-implicit last-write-wins or context removal. See `docs/phase4-resolution.md`.
+| Module | Contract |
+| --- | --- |
+| `context.hpp` | [Plain-text validation](docs/phase1-contract.md) |
+| `history.hpp` | [Owned history and annotations](docs/phase2-history.md) |
+| `redundancy.hpp` | [Exact repetition detection](docs/phase3-repetition.md) |
+| `resolution.hpp` | [Explicit scope and replacement resolution](docs/phase4-resolution.md) |
+| `compiler.hpp` | [Evidence-constrained historical compiler](docs/phase5-compiler.md) |
+| `extraction.hpp` | [Restricted preference recognition](docs/phase6-extraction.md) and [elicitation](docs/phase6-2-elicitation.md) |
+| `verification.hpp` | [Candidate verification and fallback](docs/phase7-verification.md) |
+| `cache_policy.hpp` | [Conditional isolated-prefix token-work advisor](docs/phase8-cache-policy.md) |
+| `projection.hpp` | [Immutable-snapshot planning](docs/phase8-ingestion-planner.md) |
+| `projection_session.hpp` | [Local ownership and lifecycle](docs/phase8-projection-session.md) |
+| `projection_gate.hpp` | [Typed render/token evidence gate](docs/phase8-projection-gate.md) |
 
-## Phase 5: evidence-constrained candidate compiler
+## Repository layout
 
-Version 0.5.0 adds `<sco/compiler.hpp>` and `compile_context`. Explicit,
-trusted host grants and recomputed slot evidence can produce a smaller owned
-message candidate while retaining source history, protected messages and
-known dependencies. No grants means no optimization. Candidates are not
-forwardable without downstream validation. See `docs/phase5-compiler.md`.
+```text
+include/sco/    Public C++ headers
+src/            Native library implementation
+tests/          Unit, oracle, fault and consumer tests
+benchmarks/     Opt-in native fixtures and Python diagnostic runners
+research/       Executable lifecycle reference model
+docs/           Contracts, protocols, figures and research findings
+cmake/          CMake package configuration
+```
 
-## Phase 6: bounded preference extraction
+[Development history](docs/development-history.md) preserves the earlier
+milestones and links to their original contracts.
 
-Version 0.6.0 adds `<sco/extraction.hpp>` and `extract_preferences`, a
-read-only, exact grammar recognizer for source-anchored user preference
-candidates. The host retains annotation and omission authority. This is a
-restricted natural-language extraction foundation, not a general semantic
-parser. See `docs/phase6-extraction.md` for the grammar and open research gates.
+## Research status and limitations
 
-### Phase 6.1: opt-in grammar extension and semantic diagnostics
+The restricted development research track is closed. The final decision is
+`no_go_identical_paths` for distinct empirical optimizer superiority. The
+library remains an experimental implementation, not a general-purpose
+semantic compressor or a production-qualified llama.cpp extension.
+Independent held-out qualification, unrestricted language compression,
+production end-to-end timing, durable recovery and authoritative cache
+state/atomic dispatch have not been established. No general quality or speed
+guarantee is implied. See the [research closure](docs/research-closure-v0.9.8.md).
 
-Version 0.6.1 adds `extract_preferences_extended`, a separately selected
-recognizer that preserves grammar v1 and adds eight literal preference forms.
-The diagnostic suite compares both APIs against authored conversational
-scenarios, including known contextual false positives. It does not authorize
-any extraction or omission. See `docs/phase6-1-evaluation.md`.
+## Licensing and distribution
 
-### Phase 6.2 — Managed preference elicitation
-
-`preference_question` and `extract_elicited_preferences` provide a bounded,
-opt-in API for host-confirmed preference collection. This accepts supported
-short replies only with explicit trusted host events and matching adjacent
-source messages. It does not authorize context removal or infer intent from
-ordinary conversation. See [the contract](docs/phase6-2-elicitation.md).
-
-## Phase 7.0: opt-in candidate verification and forwarding gate
-
-Version 0.7.0 adds `<sco/verification.hpp>` and `verify_candidate`.
-The gate checks the original plain-text sequence, replays the compiler,
-validates source coverage and rejects modified candidate evidence. Forwarding
-is disabled by default; it requires trusted task, template, cache and token
-assessment of the exact sequences. Otherwise the host uses its untouched
-original request. See `docs/phase7-verification.md`. This is not an engine
-adapter or a proof of unrestricted semantic equivalence.
-
-### Phase 7.1: independent policy checks and fault qualification
-
-Version 0.7.1 strengthens the existing forwarding gate with independent
-protected-source, dependency, record-span and exact-repeat checks. A separate
-allocation-failure test executable and optional Clang fuzz target exercise
-failure paths without instrumenting the installed production library.
-See `docs/phase7-1-hardening.md`. General semantic authorization and real
-engine measurements remain open.
-
-## Phase 8.0: controlled inference benchmark infrastructure
-
-Enable `SCO_BUILD_BENCHMARKS` for fixed synthetic C++ compiler/verifier cases
-and the offline protocol test. `benchmarks/run_llama.py` measures an external
-local llama-server using its rendered prompts and actual token arrays.
-No engine is bundled, no automatic grants are inferred, and no upstream
-source is modified. See `docs/phase8-controlled-benchmark.md` for the protocol,
-limitations and reproduction steps.
-
-### Phase 8.2: cache transition diagnostic (0.8.1)
-
-`benchmarks/run_cache.py` separately measures repeated full prompts, repeated
-reduced prompts and full-to-reduced transitions on a dedicated single-slot
-server. It records measured cache counts and preserves strict answer scoring.
-See `docs/phase8-cache-diagnostic.md`. No production cache policy is implied.
-
-### Phase 8.3: isolated-prefix token-work policy
-
-`<sco/cache_policy.hpp>` provides a bounded, opt-in advisor for comparing
-newly processed token counts under a trusted no-reuse or isolated-prefix
-cache contract. Unknown cache state denies optimization. This is not a
-latency guarantee or a forwarding authorization. See
-[the policy contract](docs/phase8-cache-policy.md) for assumptions and open gates.
-
-### Phase 8.4.2a — development replay
-
-The opt-in `sco_replay_cases` and `benchmarks/run_replay.py` provide a registered
-six-episode, 18-checkpoint teacher-forced cold F/O smoke harness using the real
-C++ compiler and forwarding gate. This is not a held-out corpus or production
-adapter. See [development replay](docs/phase8-replay-development.md) for the
-registration contract, measured overhead and remaining research gates.
-
-### Phase 8.4.4a — sequential cache diagnostic
-
-The opt-in `sco_cache_shadow` and `benchmarks/run_sequential.py` measure warm
-F/O replay and conditional cache-work estimates. They do not authorize live
-cache-aware forwarding. See [sequential cache diagnostic](docs/phase8-sequential-cache.md).
-
-### Phase 8.4.4c-a — offline trajectory analysis
-
-`benchmarks/run_trajectory.py` reconstructs token arrays from the registered
-v0.8.7 experiment without generating responses, reconciles measured accounting,
-and evaluates conditional causal schedules and hindsight shortest paths.
-See [trajectory cost analysis](docs/phase8-trajectory-cost.md). No live cache
-authority or general semantic qualification is implied.
-
-### Phase 8.4.4d — prefix feasibility
-
-`benchmarks/run_prefix.py` exhausts bounded subsets of existing authored grants,
-recaptures and verifies historical token arrays, and compares restricted and
-expanded trajectory oracles. It never calls completion or authorizes live
-forwarding. Supply the explicit historical `--template-date "DD Mon YYYY"`
-when recapturing tokens. See [prefix feasibility](docs/phase8-prefix-feasibility.md).
-
-## Phase 8.4.4d D4a: experimental ingestion projection (0.9.0)
-
-`<sco/projection.hpp>` exposes a pure, disabled-by-default structural planner
-for host-authorized immutable application snapshots. It preserves existing
-committed dispositions and proposes only incoming exact-repeat suppression
-with direct retained witnesses. It neither changes the existing compiler nor
-authorizes live inference. Read the [D4a contract](docs/phase8-ingestion-planner.md)
-for the restricted input, limits and remaining lifecycle/adapter gates.
-
-### Experimental D4b local projection ownership
-
-`<sco/projection_session.hpp>` adds bounded owned admission and local
-prepare/reserve/receipt/rebuild transitions (0.9.1). Projection is disabled
-by default. The API is a local research state machine, not permission to
-send requests or proof of actual model visibility/cache authority. See
-[`docs/phase8-projection-session.md`](docs/phase8-projection-session.md).
-
-### Experimental D5a projection evidence gate
-
-`include/sco/projection_gate.hpp` checks exact typed adapter input manifests,
-current host-asserted witness edges and conditional token-work/prefix safety.
-It is read-only and does not authorize live dispatch. See
-[the D5a contract](docs/phase8-projection-gate.md) for the trust boundary.
-
-### Experimental D5b shadow adapter
-
-The opt-in `sco_projection_adapter` fixture executable and
-`benchmarks/run_projection_adapter.py` compare exact Llama-3.1 template
-output and actual token arrays against the native projection evidence gate.
-This is a restricted, authored two-checkpoint experiment, never a live
-inference adapter. See [D5b](docs/phase8-projection-adapter.md).
-
-### Experimental D6a multi-turn shadow evaluation
-
-`benchmarks/run_projection_trajectory.py` compares full history, simple
-host-authorized ingestion deduplication, and the native gated projection
-across six authored four-checkpoint episodes. No generation or cache
-attestation. See [D6a](docs/phase8-projection-trajectory.md).
-
-### D6b-a offline restoration audit
-
-`benchmarks/run_projection_restoration.py` replays a registered D6a result
-against its original native executable, evaluates exact conditional shared
-suffix work bounds and simulates full-source restoration using the new
-native trajectory probe. See [the scope and limitations](docs/phase8-projection-restoration.md).
-No generation, live cache authority or production integration.
-
-D6b measured development diagnostic (opt-in): see
-[projection inference protocol](docs/phase8-projection-inference.md). Uses
-frozen historical token trajectories; no live optimization authority.
-
-D6b-b1 expanded development shadow workload (opt-in): nine six-checkpoint
-scenarios, independent structural reference and full/dedup/gated comparison.
-See [expanded protocol](docs/phase8-projection-expanded.md). No live dispatch.
-
-D6b-b2 bounded final development comparison (opt-in): historical replay,
-conditional cache-cost counterexamples, independently timed preparation and
-measured generation on the registered expanded workload. See
-[final comparative protocol](docs/phase8-projection-final.md). No live
-forwarding, general semantic guarantee or claimed superiority over dedup.
+No license has been selected or granted yet. This repository is an internal
+release candidate pending owner licensing and publication approval. Do not
+assume permission to redistribute or integrate it. No upstream submission or
+maintainer approval is implied.
